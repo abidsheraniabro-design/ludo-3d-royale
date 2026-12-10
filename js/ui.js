@@ -2,40 +2,52 @@ import {
   COLOR_META,
   GLASSES_DURATION_MS,
   SEATS_BY_COUNT,
+  TOKEN_STYLES,
   TURN_DURATION_SEC,
 } from './constants.js';
+
+const PIP_MAP = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+};
+
+function renderDicePipsHTML(value) {
+  const active = new Set(PIP_MAP[value] || []);
+  let html = '';
+  for (let i = 0; i < 9; i++) {
+    const isRedOne = value === 1 && i === 4;
+    html += `<span class="dice-pip ${active.has(i) ? 'on' : ''} ${isRedOne ? 'pip-one' : ''}"></span>`;
+  }
+  return html;
+}
 
 export class UIController {
   constructor(handlers) {
     this.handlers = handlers;
 
-    // Setup Screen
+    // Setup Modal
     this.setupModal = document.getElementById('setup-modal');
+    this.tokenBtns = Array.from(document.querySelectorAll('[data-token-style]'));
+    this.modeBtns = Array.from(document.querySelectorAll('[data-game-mode]'));
     this.countBtns = Array.from(document.querySelectorAll('[data-player-count]'));
     this.playerRowsContainer = document.getElementById('setup-player-rows');
     this.startMatchBtn = document.getElementById('start-match-btn');
 
-    // HUD
-    this.hudLayer = document.getElementById('hud-layer');
-    this.avatarCards = new Map();
-    for (const color of ['red', 'green', 'yellow', 'blue']) {
-      this.avatarCards.set(color, document.getElementById(`avatar-${color}`));
+    // Game Screen & Per-Player Dice Docks
+    this.gameLayer = document.getElementById('game-layer');
+    this.docks = new Map();
+    for (const color of ['red', 'green', 'blue', 'yellow']) {
+      this.docks.set(color, document.getElementById(`dock-${color}`));
     }
-    this.turnNameEl = document.getElementById('turn-player-name');
-    this.turnBadgeEl = document.getElementById('turn-color-dot');
-    this.turnStatusEl = document.getElementById('turn-status-text');
-    this.turnTimerFill = document.getElementById('turn-timer-fill');
-    this.turnTimerSecEl = document.getElementById('turn-timer-sec');
 
-    this.rollBtn = document.getElementById('roll-dice-btn');
-    this.diceReadoutEl = document.getElementById('dice-readout');
-    this.scoreboardEl = document.getElementById('scoreboard-list');
+    this.statusBarText = document.getElementById('status-bar-text');
     this.toastBanner = document.getElementById('toast-banner');
 
     // Top controls
-    this.cameraBtn = document.getElementById('btn-camera');
-    this.zoomInBtn = document.getElementById('btn-zoom-in');
-    this.zoomOutBtn = document.getElementById('btn-zoom-out');
     this.hintBtn = document.getElementById('btn-hint');
     this.muteBtn = document.getElementById('btn-mute');
     this.pauseBtn = document.getElementById('btn-pause');
@@ -57,15 +69,17 @@ export class UIController {
     this.shareFeedbackEl = document.getElementById('share-feedback');
 
     // Setup state
-    this.selectedCount = 4;
-    this.seatConfigs = this._defaultSeatConfigs(4);
-    this.avatarGlassesTimers = new Map();
-    this.glassesInterval = null;
+    this.selectedTokenStyle = 'pin';
+    this.selectedMode = 'classic';
+    this.selectedCount = 2;
+    this.seatConfigs = this._defaultSeatConfigs(2);
+
+    this.glassesTimers = new Map();
     this.toastTimeout = null;
 
     this._bindEvents();
     this.renderSetupRows();
-    this._startAvatarGlassesTick();
+    this._startGlassesTick();
   }
 
   _defaultSeatConfigs(count) {
@@ -74,7 +88,7 @@ export class UIController {
       index: idx,
       color,
       name: '',
-      confirmedName: null, // set when OK or Skip is pressed
+      confirmedName: null,
       skipped: false,
       type: idx === 0 ? 'human' : 'ai',
       difficulty: 'medium',
@@ -82,6 +96,21 @@ export class UIController {
   }
 
   _bindEvents() {
+    this.tokenBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.selectedTokenStyle = btn.dataset.tokenStyle;
+        this.tokenBtns.forEach((b) => b.classList.toggle('active', b === btn));
+        this.handlers.onTokenStyleChange(this.selectedTokenStyle);
+      });
+    });
+
+    this.modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.selectedMode = btn.dataset.gameMode;
+        this.modeBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+
     this.countBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         const count = Number(btn.dataset.playerCount);
@@ -93,7 +122,6 @@ export class UIController {
     });
 
     this.startMatchBtn.addEventListener('click', () => {
-      // Finalize any unconfirmed inputs cleanly using typed value or default "Player N"
       const finalConfigs = this.seatConfigs.map((cfg, idx) => {
         const defaultName = `Player ${idx + 1}`;
         const chosen = cfg.confirmedName || (cfg.name || '').trim() || defaultName;
@@ -105,13 +133,20 @@ export class UIController {
         };
       });
       this.hideSetup();
-      this.handlers.onStartMatch(finalConfigs);
+      this.handlers.onStartMatch(finalConfigs, {
+        mode: this.selectedMode,
+        tokenStyle: this.selectedTokenStyle,
+      });
     });
 
-    this.rollBtn.addEventListener('click', () => this.handlers.onRollClick());
-    this.cameraBtn.addEventListener('click', () => this.handlers.onToggleCamera());
-    this.zoomInBtn.addEventListener('click', () => this.handlers.onZoom(0.86));
-    this.zoomOutBtn.addEventListener('click', () => this.handlers.onZoom(1.16));
+    // Each player's own dice button triggers roll for THAT player's color
+    for (const [color, dockEl] of this.docks.entries()) {
+      const diceBtn = dockEl.querySelector('.player-dice-btn');
+      if (diceBtn) {
+        diceBtn.addEventListener('click', () => this.handlers.onRollClick(color));
+      }
+    }
+
     this.hintBtn.addEventListener('click', () => this.handlers.onToggleHint());
     this.muteBtn.addEventListener('click', () => this.handlers.onToggleMute());
     this.pauseBtn.addEventListener('click', () => this.handlers.onPause());
@@ -147,7 +182,7 @@ export class UIController {
         <div class="setup-row-top">
           <div class="setup-seat-label">
             <span class="seat-dot" style="background:${meta.hex}"></span>
-            <span>${meta.name}</span>
+            <span>${meta.name} (${defaultName})</span>
           </div>
           <div class="setup-type-controls">
             <select class="setup-select type-select" aria-label="${meta.name} controller">
@@ -164,10 +199,10 @@ export class UIController {
         <div class="setup-name-bar">
           <input
             type="text"
-            maxlength="14"
+            maxlength="12"
             class="setup-name-input"
-            placeholder="Enter name (${defaultName})"
-            value="${this._escapeAttr(cfg.confirmedName || cfg.name)}"
+            placeholder="Name (${defaultName})"
+            value="${this._escapeHtml(cfg.confirmedName || cfg.name)}"
           />
           <button type="button" class="btn-ok">OK / Confirm</button>
           <button type="button" class="btn-skip">Skip</button>
@@ -175,8 +210,8 @@ export class UIController {
         <div class="setup-saved-note">
           ${
             cfg.confirmedName
-              ? `Saved on tokens: <strong>${this._escapeHtml(cfg.confirmedName)}</strong>${cfg.skipped ? ' (Default)' : ''}`
-              : `Tap OK to lock name onto tokens, or Skip for "${defaultName}"`
+              ? `Saved on tokens: <strong>${this._escapeHtml(cfg.confirmedName)}</strong>${cfg.skipped ? ' (Default)' : ' ✓'}`
+              : `Tap OK to lock name, or Skip for "${defaultName}"`
           }
         </div>
       `;
@@ -202,7 +237,7 @@ export class UIController {
         cfg.confirmedName = null;
         cfg.skipped = false;
         row.classList.remove('is-confirmed');
-        noteEl.innerHTML = `Tap OK to lock name onto tokens, or Skip for "${defaultName}"`;
+        noteEl.innerHTML = `Tap OK to lock name, or Skip for "${defaultName}"`;
       });
 
       okBtn.addEventListener('click', () => {
@@ -230,13 +265,13 @@ export class UIController {
 
   showSetup() {
     this.setupModal.classList.remove('hidden');
-    this.hudLayer.classList.add('hidden');
+    this.gameLayer.classList.add('hidden');
     this.resultsModal.classList.add('hidden');
   }
 
   hideSetup() {
     this.setupModal.classList.add('hidden');
-    this.hudLayer.classList.remove('hidden');
+    this.gameLayer.classList.remove('hidden');
   }
 
   showPause() {
@@ -256,116 +291,128 @@ export class UIController {
   }
 
   updatePlayersHUD(state) {
-    // Reset all 4 corner cards first
-    for (const [color, card] of this.avatarCards.entries()) {
-      card.classList.add('seat-inactive');
-      card.classList.remove('is-active-turn', 'is-finished');
+    const totalTokens = state.players[0]?.tokens.length || 4;
+
+    for (const [color, dock] of this.docks.entries()) {
       const player = state.players.find((p) => p.color === color);
+      dock.classList.toggle('seat-empty', !player);
+      dock.classList.remove('is-active-turn', 'is-finished', 'can-roll');
+
       if (!player) continue;
 
-      card.classList.remove('seat-inactive');
-      card.classList.toggle('is-active-turn', player.index === state.currentTurnIndex && state.phase !== 'GAME_OVER');
-      card.classList.toggle('is-finished', player.finished);
+      const isTurn = player.index === state.currentTurnIndex && state.phase !== 'GAME_OVER';
+      dock.classList.toggle('is-active-turn', isTurn);
+      dock.classList.toggle('is-finished', player.finished);
 
       const homeCount = player.tokens.filter((t) => t.progress === 56).length;
-      card.querySelector('.avatar-name').textContent = player.name;
-      card.querySelector('.avatar-type').textContent =
-        player.type === 'ai' ? `BOT (${player.difficulty.toUpperCase()})` : 'HUMAN';
-      card.querySelector('.avatar-score').textContent = `🏠 ${homeCount}/4 · ⚔️ ${player.captures}`;
-    }
+      dock.querySelector('.dock-name').textContent = player.name;
+      dock.querySelector('.dock-sub').textContent =
+        `${player.type === 'ai' ? 'BOT' : 'HUMAN'} · 🏠${homeCount}/${totalTokens} · ⚔️${player.captures}`;
 
-    // Scoreboard strip
-    this.scoreboardEl.innerHTML = '';
-    for (const p of state.players) {
-      const homeCount = p.tokens.filter((t) => t.progress === 56).length;
-      const pill = document.createElement('div');
-      pill.className = `score-pill color-${p.color} ${p.index === state.currentTurnIndex ? 'active' : ''}`;
-      pill.innerHTML = `
-        <span class="score-dot" style="background:${COLOR_META[p.color].hex}"></span>
-        <span class="score-name">${this._escapeHtml(p.name)}</span>
-        <span class="score-vals">${homeCount}/4</span>
-      `;
-      this.scoreboardEl.appendChild(pill);
-    }
+      const diceBtn = dock.querySelector('.player-dice-btn');
+      const canHumanRoll = isTurn && state.phase === 'WAIT_ROLL' && player.type === 'human';
+      dock.classList.toggle('can-roll', canHumanRoll);
+      diceBtn.disabled = !canHumanRoll;
 
-    const current = state.players[state.currentTurnIndex];
-    if (current) {
-      this.turnNameEl.textContent = current.name;
-      this.turnBadgeEl.style.background = COLOR_META[current.color].hex;
+      if (!isTurn) {
+        const fill = dock.querySelector('.dock-timer-fill');
+        if (fill) fill.style.width = '0%';
+      }
     }
   }
 
-  setTurnStatus(text, diceValue = null) {
-    this.turnStatusEl.textContent = text;
-    if (diceValue !== null) {
-      this.diceReadoutEl.textContent = `${diceValue}`;
-      this.diceReadoutEl.classList.add('has-val');
-    } else {
-      this.diceReadoutEl.textContent = '🎲';
-      this.diceReadoutEl.classList.remove('has-val');
+  setPlayerDiceValue(color, value) {
+    const dock = this.docks.get(color);
+    if (!dock) return;
+    const faceEl = dock.querySelector('.dice-face-grid');
+    if (!faceEl) return;
+    faceEl.innerHTML = renderDicePipsHTML(value);
+  }
+
+  resetAllDiceFaces() {
+    for (const color of ['red', 'green', 'blue', 'yellow']) {
+      this.setPlayerDiceValue(color, 1);
     }
   }
 
-  setRollButtonState(enabled, label = 'ROLL DICE') {
-    this.rollBtn.disabled = !enabled;
-    this.rollBtn.querySelector('.roll-btn-label').textContent = label;
+  async animatePlayerDiceRoll(color, finalValue) {
+    const dock = this.docks.get(color);
+    if (!dock) return;
+    const diceBtn = dock.querySelector('.player-dice-btn');
+    const faceEl = dock.querySelector('.dice-face-grid');
+    if (!diceBtn || !faceEl) return;
+
+    diceBtn.classList.add('rolling');
+    const frames = [1, 4, 2, 6, 3, 5, 2, 4, finalValue];
+    for (let i = 0; i < frames.length; i++) {
+      faceEl.innerHTML = renderDicePipsHTML(frames[i]);
+      await new Promise((r) => setTimeout(r, 48));
+    }
+    diceBtn.classList.remove('rolling');
+    faceEl.innerHTML = renderDicePipsHTML(finalValue);
   }
 
-  updateTurnTimer(secondsLeft, totalSeconds = TURN_DURATION_SEC) {
+  setTurnStatus(text) {
+    this.statusBarText.textContent = text;
+  }
+
+  updateTurnTimer(activeColor, secondsLeft, totalSeconds = TURN_DURATION_SEC) {
+    const dock = this.docks.get(activeColor);
+    if (!dock) return;
+    const fill = dock.querySelector('.dock-timer-fill');
+    if (!fill) return;
     const pct = Math.max(0, Math.min(100, (secondsLeft / totalSeconds) * 100));
-    this.turnTimerFill.style.width = `${pct}%`;
-    this.turnTimerFill.classList.toggle('urgent', secondsLeft <= 6);
-    this.turnTimerSecEl.textContent = `${Math.max(0, Math.ceil(secondsLeft))}s`;
+    fill.style.width = `${pct}%`;
+    fill.classList.toggle('urgent', secondsLeft <= 6);
   }
 
   /**
-   * Show big crying emoji 😭 / 😢 popping up above victim's player avatar with shake + fade.
+   * Big crying emoji 😭 / 😢 popping up above victim's corner dock with shake + fade.
    */
-  triggerAvatarCry(color) {
-    const card = this.avatarCards.get(color);
-    if (!card) return;
-    const slot = card.querySelector('.avatar-reaction-slot');
+  triggerCornerCry(color) {
+    const dock = this.docks.get(color);
+    if (!dock) return;
+    const slot = dock.querySelector('.dock-reaction-slot');
     if (!slot) return;
 
     const cryEl = document.createElement('div');
-    cryEl.className = 'avatar-cry-pop';
-    cryEl.textContent = '😭';
+    cryEl.className = 'reaction-cry-pop';
+    cryEl.innerHTML = `<span>😭</span><small>😢 Ouch!</small>`;
     slot.appendChild(cryEl);
     setTimeout(() => cryEl.remove(), 2500);
   }
 
   /**
-   * Show Cool Glasses 😎 above capturer's avatar for exactly 25 seconds with timer ring.
+   * Cool glasses 😎 above capturer's corner dock for exact 25 seconds with countdown ring.
    */
-  triggerAvatarGlasses(color, durationMs = GLASSES_DURATION_MS) {
-    const card = this.avatarCards.get(color);
-    if (!card) return;
-    const slot = card.querySelector('.avatar-reaction-slot');
+  triggerCornerGlasses(color, durationMs = GLASSES_DURATION_MS) {
+    const dock = this.docks.get(color);
+    if (!dock) return;
+    const slot = dock.querySelector('.dock-reaction-slot');
     if (!slot) return;
 
-    // Remove previous glasses badge if any
-    const prev = slot.querySelector('.avatar-glasses-badge');
+    const prev = slot.querySelector('.reaction-glasses-badge');
     if (prev) prev.remove();
 
     const badge = document.createElement('div');
-    badge.className = 'avatar-glasses-badge';
+    badge.className = 'reaction-glasses-badge';
     badge.innerHTML = `
-      <svg class="avatar-glasses-ring" viewBox="0 0 36 36">
+      <svg class="glasses-ring-svg" viewBox="0 0 36 36">
         <circle class="ring-bg" cx="18" cy="18" r="15.5"></circle>
         <circle class="ring-fg" cx="18" cy="18" r="15.5"></circle>
       </svg>
-      <span class="avatar-glasses-emoji">😎</span>
-      <span class="avatar-glasses-timer">25s</span>
+      <span class="glasses-emoji">😎</span>
+      <span class="glasses-timer">25s</span>
     `;
     slot.appendChild(badge);
 
     const ringFg = badge.querySelector('.ring-fg');
-    const timerTxt = badge.querySelector('.avatar-glasses-timer');
+    const timerTxt = badge.querySelector('.glasses-timer');
     const circumference = 2 * Math.PI * 15.5;
     ringFg.style.strokeDasharray = `${circumference}`;
     ringFg.style.strokeDashoffset = '0';
 
-    this.avatarGlassesTimers.set(color, {
+    this.glassesTimers.set(color, {
       badge,
       ringFg,
       timerTxt,
@@ -375,21 +422,21 @@ export class UIController {
     });
   }
 
-  clearAllAvatarGlasses() {
-    for (const item of this.avatarGlassesTimers.values()) {
+  clearAllCornerGlasses() {
+    for (const item of this.glassesTimers.values()) {
       item.badge.remove();
     }
-    this.avatarGlassesTimers.clear();
+    this.glassesTimers.clear();
   }
 
-  _startAvatarGlassesTick() {
-    this.glassesInterval = setInterval(() => {
+  _startGlassesTick() {
+    setInterval(() => {
       const now = Date.now();
-      for (const [color, item] of this.avatarGlassesTimers.entries()) {
+      for (const [color, item] of this.glassesTimers.entries()) {
         const rem = Math.max(0, item.expiresAt - now);
         if (rem <= 0) {
           item.badge.remove();
-          this.avatarGlassesTimers.delete(color);
+          this.glassesTimers.delete(color);
         } else {
           const frac = rem / item.durationMs;
           item.ringFg.style.strokeDashoffset = `${item.circumference * (1 - frac)}`;
@@ -399,7 +446,7 @@ export class UIController {
     }, 100);
   }
 
-  showToast(message, variant = 'info', durationMs = 2400) {
+  showToast(message, variant = 'info', durationMs = 2200) {
     clearTimeout(this.toastTimeout);
     this.toastBanner.textContent = message;
     this.toastBanner.className = `toast-banner visible variant-${variant}`;
@@ -410,15 +457,10 @@ export class UIController {
 
   setMuteState(muted) {
     this.muteBtn.textContent = muted ? '🔇' : '🔊';
-    this.muteBtn.title = muted ? 'Unmute Sound' : 'Mute Sound';
   }
 
   setHintState(enabled) {
     this.hintBtn.classList.toggle('active', enabled);
-  }
-
-  setCameraLabel(mode) {
-    this.cameraBtn.textContent = mode === 'top' ? '📐 3D' : '🧭 Top';
   }
 
   showResults(podium) {
@@ -469,9 +511,5 @@ export class UIController {
       .replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;');
-  }
-
-  _escapeAttr(str) {
-    return this._escapeHtml(str);
   }
 }

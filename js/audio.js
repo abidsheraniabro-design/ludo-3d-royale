@@ -1,4 +1,4 @@
-// Procedural Web Audio API sound effects (zero external assets, instant response)
+// Ludo King-style synthesized sound effects via Web Audio API (100% offline, crisp & zero latency)
 
 export class SoundManager {
   constructor() {
@@ -28,10 +28,10 @@ export class SoundManager {
     return this.muted;
   }
 
-  _tone(freq, duration, type = 'sine', startTimeOffset = 0, gainVal = 0.14, freqEnd = null) {
+  _tone(freq, duration, type = 'sine', offset = 0, gainVal = 0.14, freqEnd = null) {
     const ctx = this._ensureContext();
     if (!ctx) return;
-    const t0 = ctx.currentTime + startTimeOffset;
+    const t0 = ctx.currentTime + offset;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
@@ -40,7 +40,7 @@ export class SoundManager {
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), t0 + duration);
     }
     gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.linearRampToValueAtTime(gainVal, t0 + 0.012);
+    gain.gain.linearRampToValueAtTime(gainVal, t0 + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -48,64 +48,105 @@ export class SoundManager {
     osc.stop(t0 + duration + 0.02);
   }
 
-  playClick() {
-    this._tone(620, 0.055, 'triangle', 0, 0.07, 480);
-  }
-
-  playDiceRoll() {
-    const clacks = [0, 0.06, 0.13, 0.21, 0.30, 0.40];
-    clacks.forEach((offset, i) => {
-      const f = 260 + ((i * 73) % 140);
-      this._tone(f, 0.045, 'square', offset, 0.05 - i * 0.005, f * 0.65);
-    });
-  }
-
-  playHop(stepIdx = 0) {
-    const base = 360 + Math.min(stepIdx, 6) * 32;
-    this._tone(base, 0.085, 'sine', 0, 0.12, base * 1.35);
-  }
-
-  playOpenToken() {
-    this._tone(440, 0.11, 'triangle', 0, 0.14, 587);
-    this._tone(659, 0.16, 'triangle', 0.08, 0.14, 880);
-  }
-
-  // Sad "aww" descending tone for victim 😭
-  playSadAww() {
+  _noiseClick(offset = 0, duration = 0.025, filterFreq = 1800, gainVal = 0.12) {
     const ctx = this._ensureContext();
     if (!ctx) return;
-    // Two-syllable descending "awww" bend + muted minor resolve
-    this._tone(392, 0.24, 'triangle', 0, 0.15, 311);
-    this._tone(311, 0.48, 'sawtooth', 0.20, 0.08, 196);
-    this._tone(233, 0.45, 'sine', 0.22, 0.12, 164);
+    const sampleCount = Math.max(1, Math.floor(ctx.sampleRate * duration));
+    const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < sampleCount; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sampleCount * 0.4));
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = filterFreq;
+    filter.Q.value = 1.8;
+
+    const gain = ctx.createGain();
+    gain.gain.value = gainVal;
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(ctx.currentTime + offset);
   }
 
-  // Cool "swag" chime for capturer 😎
-  playSwagChime() {
-    const notes = [523.25, 659.25, 783.99, 987.77, 1174.66]; // Cmaj9 swag shimmer
-    notes.forEach((n, idx) => {
-      this._tone(n, 0.22, idx % 2 === 0 ? 'triangle' : 'sine', idx * 0.06, 0.13);
+  playClick() {
+    this._tone(740, 0.045, 'triangle', 0, 0.08, 520);
+  }
+
+  // Ludo King dice rattle: rapid cup-shake clicks + crisp landing pop
+  playDiceRoll() {
+    const rattleOffsets = [0, 0.048, 0.095, 0.145, 0.198, 0.255, 0.315, 0.38];
+    rattleOffsets.forEach((off, i) => {
+      const pitch = 1400 + ((i * 290) % 900);
+      this._noiseClick(off, 0.026, pitch, 0.13 - i * 0.008);
+      this._tone(320 + (i % 3) * 55, 0.028, 'triangle', off, 0.05, 190);
     });
-    // Funky bass punch underneath
-    this._tone(130.81, 0.26, 'triangle', 0, 0.16, 196);
+    // Final landing settle pop
+    this._tone(480, 0.06, 'sine', 0.43, 0.11, 290);
+  }
+
+  // Classic Ludo King hollow "tok-bloop" token step sound
+  playHop(stepIdx = 0) {
+    const base = 520 + Math.min(stepIdx, 5) * 28;
+    this._tone(base, 0.065, 'sine', 0, 0.14, base * 1.48);
+    this._noiseClick(0, 0.015, 1100, 0.045);
+  }
+
+  // Token leaves base on rolling 6
+  playOpenToken() {
+    this._tone(523.25, 0.09, 'triangle', 0, 0.14, 659.25);
+    this._tone(783.99, 0.14, 'sine', 0.065, 0.15, 1046.5);
+  }
+
+  // Safe star landing chime
+  playSafeStar() {
+    this._tone(880, 0.1, 'sine', 0, 0.09);
+    this._tone(1174.66, 0.15, 'sine', 0.06, 0.09);
+  }
+
+  // Capture cut sound + sad "aww" descending tone for victim 😭
+  playSadAww() {
+    this._noiseClick(0, 0.045, 900, 0.16);
+    this._tone(440, 0.18, 'triangle', 0.03, 0.14, 330);
+    this._tone(330, 0.44, 'sawtooth', 0.19, 0.075, 196);
+    this._tone(246.94, 0.42, 'sine', 0.21, 0.12, 164.81);
+  }
+
+  // Cool "swag" chime for capturer 😎 (25s glasses trigger)
+  playSwagChime() {
+    const notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
+    notes.forEach((n, idx) => {
+      this._tone(n, 0.2, idx % 2 === 0 ? 'triangle' : 'sine', idx * 0.055, 0.12);
+    });
+    this._tone(130.81, 0.24, 'triangle', 0, 0.15, 196);
   }
 
   playThreeSixes() {
-    this._tone(330, 0.14, 'sawtooth', 0, 0.09, 260);
-    this._tone(240, 0.24, 'sawtooth', 0.14, 0.09, 150);
+    this._tone(330, 0.13, 'sawtooth', 0, 0.09, 240);
+    this._tone(235, 0.22, 'sawtooth', 0.13, 0.09, 145);
   }
 
   playHomeFinish() {
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((n, i) => {
-      this._tone(n, 0.24, 'triangle', i * 0.075, 0.14);
+      this._tone(n, 0.22, 'triangle', i * 0.07, 0.14);
     });
+  }
+
+  playTick() {
+    this._tone(980, 0.03, 'square', 0, 0.04, 720);
   }
 
   playVictory() {
     const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
     chord.forEach((n, i) => {
-      this._tone(n, 0.45, 'triangle', i * 0.08, 0.14);
+      this._tone(n, 0.44, 'triangle', i * 0.075, 0.14);
     });
   }
 }

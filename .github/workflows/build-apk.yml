@@ -50,13 +50,13 @@ jobs:
 
       - name: Rename APK Artifact
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk 3D-Ludo-Royale-Abid-Sherani.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk Ludo-Royale-Abid-Sherani.apk
 
       - name: Publish APK to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: "3D Ludo Royale v1.0.0 (Abid Sherani)"
-          body: "3D Ludo Royale APK built automatically. Developed by Abid Sherani (Tipul)."
-          files: 3D-Ludo-Royale-Abid-Sherani.apk
+          tag_name: v1.1.0
+          name: "Ludo Royale v1.1.0 (2D Edition — Abid Sherani)"
+          body: "2D Ludo King-style offline-ready APK with per-player corner dice trays, darker colors, smooth 60fps canvas & Ludo King sounds. Developed by Abid Sherani (Tipul)."
+          files: Ludo-Royale-Abid-Sherani.apk
           make_latest: true

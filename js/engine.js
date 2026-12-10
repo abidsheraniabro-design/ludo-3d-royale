@@ -33,8 +33,11 @@ export class LudoEngine {
   /**
    * Initialize a new match.
    * @param {Array<{name:string, type:'human'|'ai', difficulty?:'easy'|'medium'|'hard', color?:string}>} playerConfigs
+   * @param {{mode?:'classic'|'quick'}} options
    */
-  initMatch(playerConfigs) {
+  initMatch(playerConfigs, options = {}) {
+    const mode = options.mode === 'quick' ? 'quick' : 'classic';
+    const tokenSlots = mode === 'quick' ? [0, 1] : [0, 1, 2, 3];
     const count = Math.min(4, Math.max(2, playerConfigs.length));
     const seats = SEATS_BY_COUNT[count];
 
@@ -52,18 +55,19 @@ export class LudoEngine {
         rank: null,
         captures: 0,
         timesCaptured: 0,
-        tokens: [0, 1, 2, 3].map((slot) => ({
+        tokens: tokenSlots.map((slot) => ({
           id: `${color}_${slot}`,
           playerIndex: idx,
           color,
           slot,
-          progress: -1, // -1 = base, 0..50 = outer track, 51..55 = home stretch, 56 = finished
+          progress: mode === 'quick' && slot === 0 ? 0 : -1,
         })),
       };
     });
 
     this.state = {
       matchId: `ludo_${Date.now()}`,
+      mode,
       playerCount: count,
       players,
       currentTurnIndex: 0,

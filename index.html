@@ -3,114 +3,117 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0b1424" />
+  <meta name="theme-color" content="#071a42" />
   <meta name="author" content="Abid Sherani from Tipul" />
-  <title>3D Ludo Royale — Abid Sherani</title>
+  <title>Ludo Royale — Abid Sherani</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="stylesheet" href="./css/style.css" />
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-      }
-    }
-  </script>
 </head>
 <body>
   <div id="app">
-    <!-- 3D Canvas & CSS2DRenderer container -->
-    <div id="board-3d-container"></div>
-
-    <!-- In-Game HUD Overlay -->
-    <div id="hud-layer" class="hidden">
-      <!-- Top Bar -->
+    <!-- Ludo King Patterned Dark Royal Blue Game Layer -->
+    <div id="game-layer" class="game-layer hidden">
+      <!-- Compact Top Toolbar -->
       <header class="top-bar">
-        <div class="brand-pill">🎲 3D LUDO</div>
-        <div id="scoreboard-list" class="scoreboard-list"></div>
+        <div class="brand-pill">👑 LUDO ROYALE</div>
+        <div id="status-bar-text" class="status-bar-text">Tap your Dice to Roll!</div>
         <div class="top-actions">
-          <button id="btn-camera" class="icon-btn" title="Switch Camera View">🧭 Top</button>
-          <button id="btn-zoom-in" class="icon-btn" title="Zoom In">＋</button>
-          <button id="btn-zoom-out" class="icon-btn" title="Zoom Out">－</button>
-          <button id="btn-hint" class="icon-btn" title="Beginner Move Hint">💡</button>
+          <button id="btn-hint" class="icon-btn" title="Move Hint">💡</button>
           <button id="btn-mute" class="icon-btn" title="Mute / Unmute">🔊</button>
           <button id="btn-pause" class="icon-btn" title="Pause">⏸️</button>
           <button id="btn-restart" class="icon-btn danger" title="Restart">🔄</button>
         </div>
       </header>
 
-      <!-- 4 Corner Player Avatars with Live Emoji Reaction Slots -->
-      <div class="avatars-grid">
-        <div id="avatar-red" class="avatar-card corner-tl color-red">
-          <div class="avatar-reaction-slot"></div>
-          <div class="avatar-orb">🔴</div>
-          <div class="avatar-meta">
-            <div class="avatar-name">Player 1</div>
-            <div class="avatar-type">HUMAN</div>
-            <div class="avatar-score">🏠 0/4 · ⚔️ 0</div>
-          </div>
-        </div>
-
-        <div id="avatar-green" class="avatar-card corner-tr color-green">
-          <div class="avatar-reaction-slot"></div>
-          <div class="avatar-orb">🟢</div>
-          <div class="avatar-meta">
-            <div class="avatar-name">Player 2</div>
-            <div class="avatar-type">BOT</div>
-            <div class="avatar-score">🏠 0/4 · ⚔️ 0</div>
-          </div>
-        </div>
-
-        <div id="avatar-blue" class="avatar-card corner-bl color-blue">
-          <div class="avatar-reaction-slot"></div>
-          <div class="avatar-orb">🔵</div>
-          <div class="avatar-meta">
-            <div class="avatar-name">Player 4</div>
-            <div class="avatar-type">BOT</div>
-            <div class="avatar-score">🏠 0/4 · ⚔️ 0</div>
-          </div>
-        </div>
-
-        <div id="avatar-yellow" class="avatar-card corner-br color-yellow">
-          <div class="avatar-reaction-slot"></div>
-          <div class="avatar-orb">🟡</div>
-          <div class="avatar-meta">
-            <div class="avatar-name">Player 3</div>
-            <div class="avatar-type">BOT</div>
-            <div class="avatar-score">🏠 0/4 · ⚔️ 0</div>
-          </div>
-        </div>
-      </div>
-
       <!-- Toast Banner -->
       <div id="toast-banner" class="toast-banner"></div>
 
-      <!-- Bottom Control Dock -->
-      <footer class="bottom-dock">
-        <div class="turn-panel">
-          <div class="turn-header">
-            <span id="turn-color-dot" class="turn-color-dot"></span>
-            <span id="turn-player-name" class="turn-player-name">Player 1</span>
-            <span id="turn-timer-sec" class="turn-timer-sec">25s</span>
+      <!-- Main Play Arena: Top Dice Row + 2D Board + Bottom Dice Row -->
+      <main class="play-arena">
+        <!-- TOP CORNERS: Red (Left) & Green (Right) -->
+        <div class="dock-row dock-row-top">
+          <div id="dock-red" class="player-dock color-red dock-left">
+            <div class="dock-reaction-slot"></div>
+            <div class="dock-tray">
+              <div class="dock-token-badge">🔴</div>
+              <button type="button" class="player-dice-btn" aria-label="Red Player Dice">
+                <div class="dice-face-grid"></div>
+              </button>
+            </div>
+            <div class="turn-arrow arrow-left">◀</div>
+            <div class="dock-info">
+              <div class="dock-name">Red</div>
+              <div class="dock-sub">HUMAN · 🏠0/4</div>
+              <div class="dock-timer-track"><div class="dock-timer-fill"></div></div>
+            </div>
           </div>
-          <div class="turn-timer-track">
-            <div id="turn-timer-fill" class="turn-timer-fill"></div>
+
+          <div id="dock-green" class="player-dock color-green dock-right">
+            <div class="dock-reaction-slot"></div>
+            <div class="dock-info align-right">
+              <div class="dock-name">Green</div>
+              <div class="dock-sub">BOT · 🏠0/4</div>
+              <div class="dock-timer-track"><div class="dock-timer-fill"></div></div>
+            </div>
+            <div class="turn-arrow arrow-right">▶</div>
+            <div class="dock-tray">
+              <button type="button" class="player-dice-btn" aria-label="Green Player Dice">
+                <div class="dice-face-grid"></div>
+              </button>
+              <div class="dock-token-badge">🟢</div>
+            </div>
           </div>
-          <div id="turn-status-text" class="turn-status-text">Tap Dice to Roll!</div>
         </div>
 
-        <button id="roll-dice-btn" class="roll-dice-btn" type="button">
-          <span id="dice-readout" class="dice-readout">🎲</span>
-          <span class="roll-btn-label">ROLL DICE</span>
-        </button>
-      </footer>
+        <!-- CENTER 2D LUDO KING BOARD -->
+        <div class="board-stage">
+          <div class="board-frame">
+            <canvas id="board-2d-canvas"></canvas>
+          </div>
+        </div>
+
+        <!-- BOTTOM CORNERS: Blue (Left) & Yellow (Right) -->
+        <div class="dock-row dock-row-bottom">
+          <div id="dock-blue" class="player-dock color-blue dock-left">
+            <div class="dock-reaction-slot"></div>
+            <div class="dock-tray">
+              <div class="dock-token-badge">🔵</div>
+              <button type="button" class="player-dice-btn" aria-label="Blue Player Dice">
+                <div class="dice-face-grid"></div>
+              </button>
+            </div>
+            <div class="turn-arrow arrow-left">◀</div>
+            <div class="dock-info">
+              <div class="dock-name">Player 1</div>
+              <div class="dock-sub">HUMAN · 🏠0/4</div>
+              <div class="dock-timer-track"><div class="dock-timer-fill"></div></div>
+            </div>
+          </div>
+
+          <div id="dock-yellow" class="player-dock color-yellow dock-right">
+            <div class="dock-reaction-slot"></div>
+            <div class="dock-info align-right">
+              <div class="dock-name">Yellow</div>
+              <div class="dock-sub">BOT · 🏠0/4</div>
+              <div class="dock-timer-track"><div class="dock-timer-fill"></div></div>
+            </div>
+            <div class="turn-arrow arrow-right">▶</div>
+            <div class="dock-tray">
+              <button type="button" class="player-dice-btn" aria-label="Yellow Player Dice">
+                <div class="dice-face-grid"></div>
+              </button>
+              <div class="dock-token-badge">🟡</div>
+            </div>
+          </div>
+        </div>
+      </main>
     </div>
 
     <!-- Opening Splash Screen -->
     <div id="splash-screen" class="splash-screen" role="dialog" aria-label="Welcome">
       <div class="splash-content">
         <div class="splash-dice">🎲</div>
-        <h1 class="splash-title">3D LUDO ROYALE</h1>
+        <h1 class="splash-title">LUDO ROYALE</h1>
         <div class="splash-dev-box">
           <span class="splash-dev-label">DEVELOPED BY</span>
           <span class="splash-dev-name">Abid Sherani</span>
@@ -123,50 +126,77 @@
       </div>
     </div>
 
-    <!-- Player Setup Modal (Shown before match starts) -->
+    <!-- Ludo King Style Lobby & Player Setup Modal -->
     <div id="setup-modal" class="modal-backdrop">
-      <div class="modal-card setup-card">
-        <div class="modal-header">
-          <h1>🎲 3D LUDO ROYALE</h1>
-          <p>Set player names for your 3D tokens &amp; choose Human or AI Bots</p>
+      <div class="lk-panel setup-card">
+        <div class="lk-banner-title">SELECT TOKEN</div>
+        <div class="token-selector-strip">
+          <button type="button" class="token-opt active" data-token-style="pin">
+            <span class="tok-ico">📍</span>
+            <span class="tok-lbl">Pin</span>
+          </button>
+          <button type="button" class="token-opt" data-token-style="disc">
+            <span class="tok-ico">✪</span>
+            <span class="tok-lbl">Disc</span>
+          </button>
+          <button type="button" class="token-opt" data-token-style="crown">
+            <span class="tok-ico">👑</span>
+            <span class="tok-lbl">Crown</span>
+          </button>
+          <button type="button" class="token-opt" data-token-style="gem">
+            <span class="tok-ico">💎</span>
+            <span class="tok-lbl">Gem</span>
+          </button>
+        </div>
+
+        <div class="lk-section-head">SELECT GAME</div>
+        <div class="mode-selector-row">
+          <button type="button" class="lk-mode-btn active" data-game-mode="classic">
+            <span class="mode-radio"></span>
+            <span>Classic</span>
+          </button>
+          <button type="button" class="lk-mode-btn quick-mode" data-game-mode="quick">
+            <span class="mode-radio"></span>
+            <span>QUICK</span>
+          </button>
         </div>
 
         <div class="player-count-bar">
-          <span class="section-label">Players</span>
+          <span class="section-label">PLAYERS</span>
           <div class="count-pills">
-            <button type="button" class="count-pill" data-player-count="2">2 Players</button>
-            <button type="button" class="count-pill" data-player-count="3">3 Players</button>
-            <button type="button" class="count-pill active" data-player-count="4">4 Players</button>
+            <button type="button" class="count-pill active" data-player-count="2">2P</button>
+            <button type="button" class="count-pill" data-player-count="3">3P</button>
+            <button type="button" class="count-pill" data-player-count="4">4P</button>
           </div>
         </div>
 
         <div id="setup-player-rows" class="setup-player-rows"></div>
 
-        <button id="start-match-btn" class="primary-cta" type="button">
-          🚀 START 3D MATCH
+        <button id="start-match-btn" class="lk-next-btn" type="button">
+          Next / Play
         </button>
-        <div class="dev-credit">Developed by <strong>Abid Sherani</strong> · From Tipul</div>
+        <div class="dev-credit">Developed by <strong>Abid Sherani</strong> · Tipul</div>
       </div>
     </div>
 
     <!-- Pause Modal -->
     <div id="pause-modal" class="modal-backdrop hidden">
-      <div class="modal-card compact-card">
+      <div class="lk-panel compact-card">
         <h2>⏸️ Game Paused</h2>
-        <p>Rules: Roll 6 to open · 3×6 loses turn · Star cells are safe · Capture gives 😎 for 25s!</p>
+        <p>Roll 6 to open · 3×6 loses turn · Star cells are safe · Capture gives 😎 for 25s!</p>
         <div class="modal-btn-stack">
-          <button id="btn-resume" class="primary-cta" type="button">▶️ Resume Match</button>
-          <button id="btn-pause-restart" class="secondary-cta" type="button">🔄 New Match Setup</button>
+          <button id="btn-resume" class="lk-next-btn" type="button">▶️ Resume</button>
+          <button id="btn-pause-restart" class="secondary-cta" type="button">🔄 New Match</button>
         </div>
         <div class="dev-credit">Developer: <strong>Abid Sherani</strong> (Tipul)</div>
       </div>
     </div>
 
-    <!-- Restart Confirmation Modal (no native confirm) -->
+    <!-- Restart Confirmation Modal -->
     <div id="confirm-restart-modal" class="modal-backdrop hidden">
-      <div class="modal-card compact-card">
+      <div class="lk-panel compact-card">
         <h2>🔄 Restart Match?</h2>
-        <p>Current board progress will be reset and you will return to Player Setup.</p>
+        <p>Current board progress will be reset and you will return to Setup.</p>
         <div class="modal-btn-row">
           <button id="btn-confirm-restart-no" class="secondary-cta" type="button">Cancel</button>
           <button id="btn-confirm-restart-yes" class="danger-cta" type="button">Restart</button>
@@ -176,7 +206,7 @@
 
     <!-- End-Game Results / Podium Modal -->
     <div id="results-modal" class="modal-backdrop hidden">
-      <div class="modal-card results-card">
+      <div class="lk-panel results-card">
         <div class="results-header">
           <div class="trophy-burst">🏆</div>
           <h2>MATCH PODIUM</h2>
@@ -188,10 +218,10 @@
         <div id="share-feedback" class="share-feedback"></div>
 
         <div class="modal-btn-row">
-          <button id="btn-play-again" class="primary-cta" type="button">🎲 Play Again</button>
+          <button id="btn-play-again" class="lk-next-btn" type="button">🎲 Play Again</button>
           <button id="btn-share-result" class="secondary-cta" type="button">📤 Share Result</button>
         </div>
-        <div class="dev-credit">Developed by <strong>Abid Sherani</strong> · From Tipul</div>
+        <div class="dev-credit">Developed by <strong>Abid Sherani</strong> · Tipul</div>
       </div>
     </div>
   </div>

@@ -1,9 +1,13 @@
-import { TURN_DURATION_SEC, GLASSES_DURATION_MS } from './constants.js';
+import {
+  GLASSES_DURATION_MS,
+  SAFE_INDICES,
+  TURN_DURATION_SEC,
+} from './constants.js';
 import { GameEventBus } from './events.js';
-import { LudoEngine } from './engine.js';
+import { LudoEngine, getTrackIndex } from './engine.js';
 import { chooseBestMove, getHintMove } from './ai.js';
 import { SoundManager } from './audio.js';
-import { Board3D } from './board3d.js';
+import { Board2D } from './board2d.js';
 import { UIController } from './ui.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -14,24 +18,21 @@ class LudoGameApp {
     this.engine = new LudoEngine(this.events);
     this.audio = new SoundManager();
 
-    this.boardContainer = document.getElementById('board-3d-container');
-    this.board = new Board3D(this.boardContainer, {
-      onDiceClick: () => this.handleRollRequest(),
+    this.boardCanvas = document.getElementById('board-2d-canvas');
+    this.board = new Board2D(this.boardCanvas, {
       onTokenClick: (tokenId) => this.handleTokenSelection(tokenId),
     });
 
     this.ui = new UIController({
-      onStartMatch: (configs) => this.startMatch(configs),
-      onRollClick: () => this.handleRollRequest(),
-      onToggleCamera: () => {
+      onTokenStyleChange: (styleId) => {
         this.audio.playClick();
-        const mode = this.board.toggleCameraView();
-        this.ui.setCameraLabel(mode);
+        this.board.setTokenStyle(styleId);
       },
-      onZoom: (factor) => {
+      onStartMatch: (configs, opts) => {
         this.audio.playClick();
-        this.board.zoomCamera(factor);
+        this.startMatch(configs, opts);
       },
+      onRollClick: (color) => this.handleRollRequest(color),
       onToggleHint: () => {
         this.audio.playClick();
         this.hintEnabled = !this.hintEnabled;
@@ -66,18 +67,17 @@ class LudoGameApp {
 
     this.turnSecondsLeft = TURN_DURATION_SEC;
     this.turnTimerInterval = null;
+    this.lastTickSec = null;
     this.pendingCaptures = [];
     this.lastPodium = null;
 
     this.ui.setHintState(this.hintEnabled);
     this.ui.setMuteState(this.audio.muted);
-    this.ui.setCameraLabel(this.board.cameraMode);
 
     this._subscribeEngineEvents();
   }
 
   _subscribeEngineEvents() {
-    // Capture event: queued during move calculation and visually fired on impact
     this.events.on('onCapture', (detail) => {
       this.pendingCaptures.push(detail);
     });
@@ -86,12 +86,12 @@ class LudoGameApp {
       this.ui.showToast(
         `${player.name} finished ${titleInfo.rankLabel}! (${titleInfo.badge} ${titleInfo.title})`,
         'win',
-        3200
+        3000
       );
     });
   }
 
-  startMatch(playerConfigs) {
+  startMatch(playerConfigs, opts = {}) {
     this.matchGeneration += 1;
     this.paused = false;
     this.isBusy = false;
@@ -99,14 +99,23 @@ class LudoGameApp {
     this.lastPodium = null;
     this._stopTurnTimer();
 
-    this.ui.clearAllAvatarGlasses();
-    this.board.clearCornerGlasses();
+    this.ui.clearAllCornerGlasses();
+    this.ui.resetAllDiceFaces();
 
-    const state = this.engine.initMatch(playerConfigs);
+    if (opts.tokenStyle) {
+      this.board.setTokenStyle(opts.tokenStyle);
+    }
+
+    const state = this.engine.initMatch(playerConfigs, { mode: opts.mode || 'classic' });
     this.board.syncTokensForMatch(state.players);
+    this.board.resize();
     this.ui.updatePlayersHUD(state);
 
-    this.ui.showToast('Match Started! Roll the dice!', 'info', 2000);
+    this.ui.showToast(
+      `${opts.mode === 'quick' ? '⚡ Quick' : '👑 Classic'} Match Started!`,
+      'info',
+      1800
+    );
     this._prepareTurn(this.matchGeneration);
   }
 
@@ -116,8 +125,7 @@ class LudoGameApp {
     this.isBusy = false;
     this._stopTurnTimer();
     this.board.clearHighlights();
-    this.board.clearCornerGlasses();
-    this.ui.clearAllAvatarGlasses();
+    this.ui.clearAllCornerGlasses();
     this.ui.hidePause();
     this.ui.showSetup();
   }
@@ -128,43 +136,32 @@ class LudoGameApp {
     if (!state || state.phase === 'GAME_OVER') return;
 
     const player = this.engine.getCurrentPlayer();
+    this.board.updatePlayersState(state.players);
     this.ui.updatePlayersHUD(state);
     this.board.clearHighlights();
 
     if (player.type === 'ai') {
-      this.ui.setRollButtonState(false, 'BOT TURN');
-      this.board.setDiceHighlight(false);
-      this.ui.setTurnStatus(`${player.name} (Bot) is thinking...`);
+      this.ui.setTurnStatus(`${player.name} (Bot) rolling...`);
       this._startTurnTimer(gen);
       setTimeout(() => {
         if (gen === this.matchGeneration && !this.paused && !this.isBusy) {
           this._executeRoll(gen);
         }
-      }, 520);
+      }, 450);
     } else {
-      this.ui.setRollButtonState(true, 'ROLL DICE');
-      this.board.setDiceHighlight(true, this._playerHex(player.color));
-      this.ui.setTurnStatus(`${player.name}'s turn — Tap Dice to Roll!`);
+      this.ui.setTurnStatus(`${player.name}'s turn — Tap your Dice!`);
       this._startTurnTimer(gen);
     }
   }
 
-  _playerHex(color) {
-    const map = {
-      red: '#e53935',
-      green: '#2e9e44',
-      yellow: '#f5b400',
-      blue: '#1e78e8',
-    };
-    return map[color] || '#f5b400';
-  }
-
-  handleRollRequest() {
+  handleRollRequest(clickedColor) {
     const state = this.engine.state;
     if (!state || this.isBusy || this.paused) return;
     if (state.phase !== 'WAIT_ROLL') return;
+
     const current = this.engine.getCurrentPlayer();
     if (!current || current.type !== 'human') return;
+    if (clickedColor && clickedColor !== current.color) return;
 
     this._executeRoll(this.matchGeneration);
   }
@@ -177,9 +174,8 @@ class LudoGameApp {
     const rollingPlayer = this.engine.getCurrentPlayer();
     this.isBusy = true;
     this._stopTurnTimer();
-    this.ui.setRollButtonState(false, 'ROLLING...');
-    this.board.setDiceHighlight(false);
-    this.ui.setTurnStatus(`${rollingPlayer.name} is rolling...`);
+    this.ui.updatePlayersHUD(state);
+    this.ui.setTurnStatus(`${rollingPlayer.name} rolling...`);
     this.audio.playDiceRoll();
 
     const rollResult = this.engine.dispatch({ type: 'ROLL_DICE' });
@@ -188,43 +184,40 @@ class LudoGameApp {
       return;
     }
 
-    await this.board.animateDiceRoll(rollResult.value);
+    await this.ui.animatePlayerDiceRoll(rollingPlayer.color, rollResult.value);
     if (gen !== this.matchGeneration) return;
 
-    this.ui.setTurnStatus(`${rollingPlayer.name} rolled a ${rollResult.value}!`, rollResult.value);
-    await sleep(180);
+    this.ui.setTurnStatus(`${rollingPlayer.name} rolled ${rollResult.value}!`);
+    await sleep(120);
     if (gen !== this.matchGeneration) return;
 
     if (rollResult.threeSixesForfeit) {
       this.audio.playThreeSixes();
-      this.ui.showToast(`Oops! ${rollingPlayer.name} rolled three 6s — Turn Lost!`, 'warn', 2600);
-      await sleep(750);
+      this.ui.showToast(`Three 6s! ${rollingPlayer.name}'s turn lost!`, 'warn', 2400);
+      await sleep(680);
       this.isBusy = false;
       this._prepareTurn(gen);
       return;
     }
 
     if (rollResult.validMoves.length === 0) {
-      this.ui.showToast(`${rollingPlayer.name}: No valid moves!`, 'info', 1800);
-      await sleep(550);
+      this.ui.showToast(`${rollingPlayer.name}: No valid moves`, 'info', 1500);
+      await sleep(460);
       this.isBusy = false;
       this._prepareTurn(gen);
       return;
     }
 
-    // Auto-move if only 1 valid move exists
+    // Auto-move when only 1 valid move exists
     if (rollResult.validMoves.length === 1) {
-      this.ui.setTurnStatus(`Only 1 move — auto-moving ${rollingPlayer.name}'s token`, rollResult.value);
-      await sleep(220);
+      await sleep(150);
       if (gen !== this.matchGeneration) return;
       await this._executeMove(gen, rollResult.validMoves[0].tokenId);
       return;
     }
 
-    // Multiple valid moves
     if (rollingPlayer.type === 'ai') {
-      this.ui.setTurnStatus(`${rollingPlayer.name} (Bot) choosing move...`, rollResult.value);
-      await sleep(340);
+      await sleep(280);
       if (gen !== this.matchGeneration) return;
       const best = chooseBestMove(this.engine.state, rollingPlayer.index, rollingPlayer.difficulty);
       if (best) {
@@ -236,10 +229,10 @@ class LudoGameApp {
       return;
     }
 
-    // Human choice
+    // Human picks from glowing tokens
     this.isBusy = false;
     this._refreshMoveHighlights();
-    this.ui.setTurnStatus(`Select a glowing token to move ${rollResult.value}`, rollResult.value);
+    this.ui.setTurnStatus(`${rollingPlayer.name}: Tap a glowing token (${rollResult.value})`);
     this._startTurnTimer(gen);
   }
 
@@ -299,10 +292,8 @@ class LudoGameApp {
     const capturesToAnimate = [...this.pendingCaptures];
     this.pendingCaptures = [];
 
-    // Relayout other tokens on the board while this token animates
-    this.board.layoutAllTokens(this.engine.state.players, new Set([tokenId]));
+    this.board.updatePlayersState(this.engine.state.players);
 
-    // Animate token hop step-by-step
     if (moveInfo.isOpen) {
       this.audio.playOpenToken();
     }
@@ -321,7 +312,6 @@ class LudoGameApp {
     );
     if (gen !== this.matchGeneration) return;
 
-    // Fire capture reactions on impact (😭 for victim + sad "aww", 😎 for capturer 25s + swag chime)
     if (capturesToAnimate.length > 0) {
       this.audio.playSadAww();
       setTimeout(() => {
@@ -330,30 +320,24 @@ class LudoGameApp {
 
       const flyPromises = [];
       for (const cap of capturesToAnimate) {
-        this.ui.showToast(
-          `💥 ${cap.capturerName} captured ${cap.victimName}! 😎`,
-          'capture',
-          2800
-        );
-        // Victim crying emoji 😭 / 😢
-        this.ui.triggerAvatarCry(cap.victimColor);
-        this.board.showCornerCryReaction(cap.victimColor);
-
-        // Capturer cool glasses 😎 for exact 25 seconds
-        this.ui.triggerAvatarGlasses(cap.capturerColor, GLASSES_DURATION_MS);
-        this.board.showCornerGlassesReaction(cap.capturerColor, GLASSES_DURATION_MS);
-
+        this.ui.showToast(`💥 ${cap.capturerName} cut ${cap.victimName}! 😎`, 'capture', 2600);
+        this.ui.triggerCornerCry(cap.victimColor);
+        this.ui.triggerCornerGlasses(cap.capturerColor, GLASSES_DURATION_MS);
         flyPromises.push(this.board.animateCaptureReturn(cap));
       }
       await Promise.all(flyPromises);
       if (gen !== this.matchGeneration) return;
     } else if (moveInfo.isFinish) {
       this.audio.playHomeFinish();
-      this.ui.showToast(`🏠 ${this.engine.state.players[token.playerIndex].name} got a token HOME!`, 'win', 2200);
+      this.ui.showToast(`🏠 ${this.engine.state.players[token.playerIndex].name} entered HOME!`, 'win', 2000);
+    } else {
+      const landedIdx = getTrackIndex(moverColor, moveInfo.toProgress);
+      if (landedIdx !== null && SAFE_INDICES.has(landedIdx) && !moveInfo.isOpen) {
+        this.audio.playSafeStar();
+      }
     }
 
-    // Snap all tokens cleanly into clustered cell positions
-    this.board.layoutAllTokens(this.engine.state.players);
+    this.board.updatePlayersState(this.engine.state.players);
     this.ui.updatePlayersHUD(this.engine.state);
 
     if (moveRes.gameOver) {
@@ -371,7 +355,7 @@ class LudoGameApp {
 
     if (moveRes.bonusTurn) {
       const current = this.engine.getCurrentPlayer();
-      this.ui.showToast(`⚡ Bonus Roll for ${current.name}!`, 'info', 1600);
+      this.ui.showToast(`⚡ Bonus Turn for ${current.name}!`, 'info', 1400);
     }
 
     this.isBusy = false;
@@ -381,7 +365,11 @@ class LudoGameApp {
   _startTurnTimer(gen) {
     this._stopTurnTimer();
     this.turnSecondsLeft = TURN_DURATION_SEC;
-    this.ui.updateTurnTimer(this.turnSecondsLeft, TURN_DURATION_SEC);
+    this.lastTickSec = null;
+    const current = this.engine.getCurrentPlayer();
+    if (current) {
+      this.ui.updateTurnTimer(current.color, this.turnSecondsLeft, TURN_DURATION_SEC);
+    }
 
     this.turnTimerInterval = setInterval(() => {
       if (gen !== this.matchGeneration) {
@@ -390,8 +378,17 @@ class LudoGameApp {
       }
       if (this.paused || this.isBusy) return;
 
+      const active = this.engine.getCurrentPlayer();
+      if (!active) return;
+
       this.turnSecondsLeft -= 0.25;
-      this.ui.updateTurnTimer(this.turnSecondsLeft, TURN_DURATION_SEC);
+      this.ui.updateTurnTimer(active.color, this.turnSecondsLeft, TURN_DURATION_SEC);
+
+      const ceilSec = Math.ceil(this.turnSecondsLeft);
+      if (active.type === 'human' && ceilSec <= 5 && ceilSec >= 1 && ceilSec !== this.lastTickSec) {
+        this.lastTickSec = ceilSec;
+        this.audio.playTick();
+      }
 
       if (this.turnSecondsLeft <= 0) {
         this._stopTurnTimer();
@@ -414,11 +411,11 @@ class LudoGameApp {
 
     const current = this.engine.getCurrentPlayer();
     if (state.phase === 'WAIT_ROLL') {
-      this.ui.showToast(`⏱️ Time up! Auto-rolling for ${current.name}`, 'warn', 1800);
+      this.ui.showToast(`⏱️ Time up! Auto-rolling for ${current.name}`, 'warn', 1700);
       this._executeRoll(gen);
     } else if (state.phase === 'WAIT_MOVE' && state.validMoves.length > 0) {
       const pick = chooseBestMove(state, current.index, 'medium') || state.validMoves[0];
-      this.ui.showToast(`⏱️ Time up! Auto-moving for ${current.name}`, 'warn', 1800);
+      this.ui.showToast(`⏱️ Time up! Auto-moving for ${current.name}`, 'warn', 1700);
       this._executeMove(gen, pick.tokenId);
     } else {
       this.engine.dispatch({ type: 'FORCE_PASS_TURN', reason: 'timeout' });
@@ -429,7 +426,7 @@ class LudoGameApp {
   async handleShareResult() {
     if (!this.lastPodium) return;
     const lines = [
-      '🎲 3D LUDO CHAMPIONSHIP RESULTS',
+      '🎲 LUDO ROYALE RESULTS (Dev: Abid Sherani · Tipul)',
       ...this.lastPodium.map(
         (p) => `${p.rankIcon} ${p.rankLabel}: ${p.name} — ${p.badge} ${p.title} (${p.captures} captures)`
       ),
@@ -438,11 +435,11 @@ class LudoGameApp {
 
     if (navigator.share) {
       try {
-        await navigator.share({ title: '3D Ludo Results', text });
+        await navigator.share({ title: 'Ludo Royale Results', text });
         this.ui.setShareFeedback('Result shared!');
         return;
       } catch {
-        // Fallback to clipboard
+        // Fallback below
       }
     }
 
@@ -468,9 +465,9 @@ window.addEventListener('DOMContentLoaded', () => {
     const dismissSplash = () => {
       if (splash.classList.contains('fade-out')) return;
       splash.classList.add('fade-out');
-      setTimeout(() => splash.remove(), 500);
+      setTimeout(() => splash.remove(), 480);
     };
-    const timer = setTimeout(dismissSplash, 2450);
+    const timer = setTimeout(dismissSplash, 2300);
     splash.addEventListener('click', () => {
       clearTimeout(timer);
       dismissSplash();

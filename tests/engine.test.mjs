@@ -21,18 +21,36 @@ test('Opening token requires rolling a 6 and grants bonus turn', () => {
     { name: 'Bot', type: 'ai' },
   ]);
 
-  // Roll 4 -> all tokens in base -> no valid moves -> turn passes
   const r1 = engine.rollDice(4);
   assert.equal(r1.validMoves.length, 0);
   assert.equal(engine.state.currentTurnIndex, 1);
 
-  // Player 2 rolls 6 -> can open any of 4 tokens
   const r2 = engine.rollDice(6);
   assert.equal(r2.validMoves.length, 4);
   const m2 = engine.moveToken(r2.validMoves[0].tokenId);
   assert.equal(m2.bonusTurn, true);
   assert.equal(engine.state.currentTurnIndex, 1);
   assert.equal(engine.getTokenById(r2.validMoves[0].tokenId).progress, 0);
+});
+
+test('Quick mode starts with 2 tokens and 1 already open on Start cell', () => {
+  const bus = new GameEventBus();
+  const engine = new LudoEngine(bus);
+  engine.initMatch(
+    [
+      { name: 'P1', type: 'human' },
+      { name: 'P2', type: 'ai' },
+    ],
+    { mode: 'quick' }
+  );
+
+  assert.equal(engine.state.players[0].tokens.length, 2);
+  assert.equal(engine.state.players[0].tokens[0].progress, 0);
+  assert.equal(engine.state.players[0].tokens[1].progress, -1);
+
+  const roll = engine.rollDice(3);
+  assert.equal(roll.validMoves.length, 1);
+  assert.equal(roll.validMoves[0].toProgress, 3);
 });
 
 test('Three consecutive 6s forfeits turn and emits onThreeSixes', () => {
@@ -66,17 +84,15 @@ test('Capture on non-safe cell emits onCapture and resets victim token, while sa
   bus.on('onCapture', (d) => captureEvents.push(d));
 
   engine.initMatch([
-    { name: 'Attacker', type: 'human' }, // red
-    { name: 'Victim', type: 'human' },   // yellow (startIndex 26)
+    { name: 'Attacker', type: 'human', color: 'red' },
+    { name: 'Victim', type: 'human', color: 'yellow' },
   ]);
 
-  // Put yellow token at progress 2 (track index 28, non-safe)
   const victimToken = engine.state.players[1].tokens[0];
-  victimToken.progress = 2;
+  victimToken.progress = 2; // yellow start 26 + 2 = 28
   const victimTrackIdx = getTrackIndex('yellow', 2);
   assert.equal(SAFE_INDICES.has(victimTrackIdx), false);
 
-  // Put red token at progress 25 (track index 25) and roll 3 -> lands on 28!
   const attackerToken = engine.state.players[0].tokens[0];
   attackerToken.progress = 25;
   const roll = engine.rollDice(3);
@@ -88,12 +104,11 @@ test('Capture on non-safe cell emits onCapture and resets victim token, while sa
   assert.equal(victimToken.progress, -1);
   assert.equal(moveRes.bonusTurn, true);
 
-  // Now test safe star cell (track index 34 -> yellow progress 8, red progress 34)
   victimToken.progress = 8; // track index 34 (star safe)
   attackerToken.progress = 31; // 31 + 3 = 34
   const rollSafe = engine.rollDice(3);
   engine.moveToken(rollSafe.validMoves[0].tokenId);
-  assert.equal(captureEvents.length, 1); // No new capture!
+  assert.equal(captureEvents.length, 1);
   assert.equal(victimToken.progress, 8);
 });
 
@@ -101,17 +116,17 @@ test('Hard AI prioritizes capturing opponent over passive move', () => {
   const bus = new GameEventBus();
   const engine = new LudoEngine(bus);
   engine.initMatch([
-    { name: 'Bot', type: 'ai', difficulty: 'hard' },
-    { name: 'Opp', type: 'human' },
+    { name: 'Bot', type: 'ai', difficulty: 'hard', color: 'red' },
+    { name: 'Opp', type: 'human', color: 'yellow' },
   ]);
 
   const botTokA = engine.state.players[0].tokens[0];
   const botTokB = engine.state.players[0].tokens[1];
   const oppTok = engine.state.players[1].tokens[0];
 
-  botTokA.progress = 24; // +4 => 28 (captures opp)
-  botTokB.progress = 5;  // +4 => 9 (plain move)
-  oppTok.progress = 2;   // track index 28
+  botTokA.progress = 24;
+  botTokB.progress = 5;
+  oppTok.progress = 2;
 
   engine.rollDice(4);
   const best = chooseBestMove(engine.state, 0, 'hard');
@@ -128,11 +143,9 @@ test('End-game podium ranks and titles match specification', () => {
   assert.equal(getTitleForRank(4, 4).title, 'BEST OF LUCK BUDDY, NEXT TIME');
   assert.equal(getTitleForRank(4, 4).badge, '💪');
 
-  // 2-player match: 1st = CONQUERER, 2nd (Last) = BEST OF LUCK BUDDY, NEXT TIME
   assert.equal(getTitleForRank(1, 2).title, 'CONQUERER');
   assert.equal(getTitleForRank(2, 2).title, 'BEST OF LUCK BUDDY, NEXT TIME');
 
-  // Verify token finish triggers onGameOver
   const bus = new GameEventBus();
   const engine = new LudoEngine(bus);
   let podiumRes = null;
@@ -160,7 +173,6 @@ test('End-game podium ranks and titles match specification', () => {
   assert.equal(podiumRes[1].name, 'Runner');
   assert.equal(podiumRes[1].title, 'BEST OF LUCK BUDDY, NEXT TIME');
 
-  // Verify home finish coordinates exist
-  const finishCoord = getTokenBoardCoord('red', 56, 0);
+  const finishCoord = getTokenBoardCoord('blue', 56, 0);
   assert.ok(finishCoord && typeof finishCoord.col === 'number');
 });

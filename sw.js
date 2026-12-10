@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ludo-3d-v1';
+const CACHE_NAME = 'ludo-royale-2d-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -8,10 +8,12 @@ const ASSETS = [
   './js/engine.js',
   './js/ai.js',
   './js/audio.js',
-  './js/board3d.js',
+  './js/board2d.js',
   './js/ui.js',
   './js/main.js',
   './manifest.webmanifest',
+  './icon-192.png',
+  './icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {
