@@ -12,16 +12,16 @@ export class Board2D {
     this.callbacks = callbacks; // { onTokenClick(tokenId) }
 
     this.players = [];
-    this.tokenStyle = 'pin';
+    this.tokenStyle = 'baby';
     this.validMoves = [];
     this.hintTokenId = null;
 
-    // Animated token overrides: tokenId -> { col, row, lift, scale }
     this.animOverrides = new Map();
     this.skipLayoutTokenIds = new Set();
     this.shockwaves = [];
+    this.cryPopups = []; // [{ col, row, startTime, duration }]
     this.confetti = [];
-    this.hitTargets = []; // [{ tokenId, x, y, r }]
+    this.hitTargets = [];
 
     this.boardSize = 600;
     this.cellSize = 40;
@@ -33,7 +33,7 @@ export class Board2D {
   }
 
   setTokenStyle(styleId) {
-    this.tokenStyle = styleId || 'pin';
+    this.tokenStyle = styleId || 'baby';
   }
 
   syncTokensForMatch(players) {
@@ -42,6 +42,7 @@ export class Board2D {
     this.hintTokenId = null;
     this.animOverrides.clear();
     this.skipLayoutTokenIds.clear();
+    this.cryPopups = [];
   }
 
   updatePlayersState(players) {
@@ -59,11 +60,20 @@ export class Board2D {
     this.hintTokenId = null;
   }
 
+  /**
+   * Unity Canvas Scaler equivalent (1080x1920, Match=0 width-based -> 1036x1036 = 95.93% ≈ 96% width).
+   * Guarantees strict 1:1 square aspect ratio.
+   */
   resize() {
-    const parent = this.canvas.parentElement;
-    if (!parent) return;
-    const rect = parent.getBoundingClientRect();
-    const size = Math.max(240, Math.floor(Math.min(rect.width, rect.height)));
+    const vw = window.innerWidth || 360;
+    const vh = window.innerHeight || 640;
+
+    // 1036 / 1080 = 0.95926 (96% of screen width)
+    const targetByWidth = Math.floor(vw * (1036 / 1080));
+    const parent = this.canvas.parentElement?.parentElement;
+    const availH = parent ? parent.clientHeight : vh * 0.62;
+    const size = Math.max(220, Math.min(targetByWidth, Math.floor(availH > 180 ? availH : vh * 0.65)));
+
     this.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     this.boardSize = size;
     this.cellSize = size / 15;
@@ -84,7 +94,6 @@ export class Board2D {
       const px = e.clientX - rect.left;
       const py = e.clientY - rect.top;
 
-      // Check movable tokens first (reverse order so top-most wins)
       const movableSet = new Set(this.validMoves.map((m) => m.tokenId));
       let bestHit = null;
       let bestDist = Infinity;
@@ -117,7 +126,7 @@ export class Board2D {
       const nextCoord = getTokenBoardCoord(color, nextProgress, slot);
       if (onStepHop) onStepHop(i, nextProgress);
 
-      const duration = isOpening ? 280 : 128;
+      const duration = isOpening ? 270 : 128;
       const maxLift = isOpening ? this.cellSize * 0.85 : this.cellSize * 0.45;
       const startTime = performance.now();
 
@@ -131,7 +140,7 @@ export class Board2D {
             col,
             row,
             lift: arc * maxLift,
-            scale: 1 + arc * 0.16,
+            scale: 1 + arc * 0.18,
           });
           if (t >= 1) {
             resolve();
@@ -149,17 +158,26 @@ export class Board2D {
     this.skipLayoutTokenIds.delete(tokenId);
   }
 
+  showTokenCryPopup(coord) {
+    this.cryPopups.push({
+      col: coord.col,
+      row: coord.row,
+      startTime: performance.now(),
+      duration: 2100,
+    });
+  }
+
   animateCaptureReturn(captureDetail) {
     const startCoord = captureDetail.coord;
     const endCoord = COLOR_META[captureDetail.victimColor].baseSlots[captureDetail.victimSlot];
 
-    // Shockwave ring
     this.shockwaves.push({
       col: startCoord.col,
       row: startCoord.row,
       startTime: performance.now(),
-      duration: 500,
+      duration: 520,
     });
+    this.showTokenCryPopup(startCoord);
 
     this.skipLayoutTokenIds.add(captureDetail.victimTokenId);
     const startTime = performance.now();
@@ -175,8 +193,8 @@ export class Board2D {
         this.animOverrides.set(captureDetail.victimTokenId, {
           col,
           row,
-          lift: arc * this.cellSize * 1.3,
-          scale: 1 + arc * 0.25,
+          lift: arc * this.cellSize * 1.25,
+          scale: 1 + arc * 0.24,
         });
         if (t >= 1) {
           this.animOverrides.delete(captureDetail.victimTokenId);
@@ -194,7 +212,7 @@ export class Board2D {
     const palette = ['#ef4444', '#22c55e', '#facc15', '#3b82f6', '#00f5d4', '#ffffff'];
     const cx = this.boardSize * 0.5;
     const cy = this.boardSize * 0.45;
-    for (let i = 0; i < 85; i++) {
+    for (let i = 0; i < 90; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = 2.2 + Math.random() * 5.2;
       this.confetti.push({
@@ -208,7 +226,7 @@ export class Board2D {
         vRot: (Math.random() - 0.5) * 0.25,
         color: palette[i % palette.length],
         life: 0,
-        maxLife: 130,
+        maxLife: 135,
       });
     }
   }
@@ -228,11 +246,11 @@ export class Board2D {
     ctx.scale(this.dpr, this.dpr);
     ctx.clearRect(0, 0, S, S);
 
-    // 1. Base board background
+    // 1. Base background
     ctx.fillStyle = '#f1f5f9';
     ctx.fillRect(0, 0, S, S);
 
-    // 2. Draw 52 outer track cells
+    // 2. 52 outer track cells
     const startColorByIndex = { 0: 'red', 13: 'green', 26: 'yellow', 39: 'blue' };
     const arrowByTrackIndex = {
       50: { color: COLOR_META.red.hex, dir: 'right' },
@@ -264,7 +282,7 @@ export class Board2D {
       }
     });
 
-    // 3. Draw 4 colored home stretches
+    // 3. 4 colored home stretches
     for (const color of ['red', 'green', 'yellow', 'blue']) {
       const meta = COLOR_META[color];
       for (const cell of meta.homeStretch) {
@@ -278,7 +296,7 @@ export class Board2D {
       }
     }
 
-    // 4. Draw 4 Corner Yards (6x6)
+    // 4. 4 Corner Yards (6x6)
     const yards = [
       { color: 'red', col: 0, row: 0 },
       { color: 'green', col: 9, row: 0 },
@@ -297,7 +315,6 @@ export class Board2D {
       ctx.lineWidth = 1.2;
       ctx.strokeRect(x, y, w, w);
 
-      // White inner square card
       const pad = C * 0.96;
       this._roundRect(ctx, x + pad, y + pad, w - pad * 2, w - pad * 2, C * 0.28);
       ctx.fillStyle = '#f8fafc';
@@ -306,7 +323,6 @@ export class Board2D {
       ctx.lineWidth = 1;
       ctx.stroke();
 
-      // 4 colored base circles
       for (const slot of meta.baseSlots) {
         const cx = (slot.col + 0.5) * C;
         const cy = (slot.row + 0.5) * C;
@@ -323,19 +339,19 @@ export class Board2D {
     // 5. Center 3x3 Home Triangles
     this._drawCenterTriangles(ctx, C);
 
-    // 6. Destination Target Rings for valid moves
+    // 6. Glowing Target Rings for valid moves
     for (const move of this.validMoves) {
       const tokColor = move.tokenId.split('_')[0];
       const dest = getTokenBoardCoord(tokColor, move.toProgress, 0);
       const dx = (dest.col + 0.5) * C;
       const dy = (dest.row + 0.5) * C;
       const isHint = move.tokenId === this.hintTokenId;
-      const pulse = 1 + Math.sin(now * 0.008) * 0.12;
+      const pulse = 1 + Math.sin(now * 0.008) * 0.13;
 
       ctx.beginPath();
       ctx.arc(dx, dy, C * 0.36 * pulse, 0, Math.PI * 2);
       ctx.strokeStyle = isHint ? '#00f5d4' : '#facc15';
-      ctx.lineWidth = isHint ? 3 : 2.2;
+      ctx.lineWidth = isHint ? 3 : 2.3;
       ctx.stroke();
     }
 
@@ -354,10 +370,31 @@ export class Board2D {
       ctx.stroke();
     }
 
-    // 8. Draw Tokens + Small Name Labels
+    // 8. Draw Cute Baby Tokens + Optional Small Semi-Transparent Name Labels
     this._drawAllTokens(ctx, C, now);
 
-    // 9. Win Confetti
+    // 9. Crying Baby Emoji Popups (👶😭) above captured token cell
+    for (let i = this.cryPopups.length - 1; i >= 0; i--) {
+      const pop = this.cryPopups[i];
+      const t = (now - pop.startTime) / pop.duration;
+      if (t >= 1) {
+        this.cryPopups.splice(i, 1);
+        continue;
+      }
+      const px = (pop.col + 0.5) * C + Math.sin(t * 28) * (1 - t) * 5;
+      const py = (pop.row + 0.2) * C - t * C * 1.5;
+      const alpha = t < 0.7 ? 1 : Math.max(0, 1 - (t - 0.7) / 0.3);
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = `700 ${Math.round(C * 0.95)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('👶😭', px, py);
+      ctx.restore();
+    }
+
+    // 10. Win Confetti
     for (let i = this.confetti.length - 1; i >= 0; i--) {
       const p = this.confetti[i];
       p.life += 1;
@@ -472,179 +509,159 @@ export class Board2D {
       });
     }
 
-    // Draw non-movable first, then movable/moving on top
     drawQueue.sort((a, b) => Number(a.isMovable || a.isMoving) - Number(b.isMovable || b.isMoving));
 
     for (const item of drawQueue) {
-      const radius = C * 0.36 * item.scale;
+      const radius = C * 0.40 * item.scale;
       const drawY = item.y - item.lift;
 
-      // Shadow
+      // Ground drop shadow
       ctx.beginPath();
-      ctx.ellipse(item.x, item.y + radius * 0.36, radius * 0.85, radius * 0.42, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+      ctx.ellipse(item.x, item.y + radius * 0.42, radius * 0.86, radius * 0.4, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
       ctx.fill();
 
-      // Movable / Hint Halo
+      // Glowing ring on valid moves
       if (item.isMovable) {
-        const pulse = 1 + Math.sin(now * 0.009) * 0.15;
+        const pulse = 1 + Math.sin(now * 0.009) * 0.16;
         ctx.beginPath();
-        ctx.arc(item.x, drawY, radius * 1.38 * pulse, 0, Math.PI * 2);
-        ctx.strokeStyle = item.isHint ? '#00f5d4' : '#fde047';
-        ctx.lineWidth = item.isHint ? 3.2 : 2.5;
+        ctx.arc(item.x, drawY, radius * 1.32 * pulse, 0, Math.PI * 2);
+        ctx.strokeStyle = item.isHint ? '#00f5d4' : '#ffcf33';
+        ctx.lineWidth = item.isHint ? 3.2 : 2.6;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(item.x, drawY, radius * 1.16 * pulse, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 1.4;
         ctx.stroke();
       }
 
-      // Draw Token Shape
-      this._drawTokenShape(ctx, item.x, drawY, radius, COLOR_META[item.tok.color]);
+      // Draw Cute Chubby Baby Token!
+      this._drawCuteBabyToken(ctx, item.x, drawY, radius, COLOR_META[item.tok.color]);
 
-      // Small readable Name Tag directly below token (or above if bottom edge)
-      const labelY = item.tok.progress === -1 ? drawY + radius * 1.15 : drawY - radius * 1.35;
-      this._drawTokenNameTag(ctx, item.x, labelY, item.player.name, COLOR_META[item.tok.color]);
+      // Empty Name Rule: ONLY render floating name label if tokenLabel is non-empty!
+      if (item.player.tokenLabel) {
+        const labelY = drawY - radius * 1.32;
+        this._drawTokenNameTag(ctx, item.x, labelY, item.player.tokenLabel, COLOR_META[item.tok.color]);
+      }
 
       this.hitTargets.push({
         tokenId: item.tok.id,
         x: item.x,
         y: drawY,
-        r: Math.max(radius * 1.25, 16),
+        r: Math.max(radius * 1.3, 17),
       });
     }
   }
 
-  _drawTokenShape(ctx, x, y, r, meta) {
-    if (this.tokenStyle === 'disc') {
-      ctx.beginPath();
-      ctx.arc(x, y, r * 1.04, 0, Math.PI * 2);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fill();
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(x, y, r * 0.74, 0, Math.PI * 2);
-      ctx.fillStyle = meta.hex;
-      ctx.fill();
-      this._drawStar(x, y, r * 0.44, '#ffffff', false);
-      return;
-    }
-
-    if (this.tokenStyle === 'crown') {
-      ctx.beginPath();
-      ctx.arc(x, y, r * 1.02, 0, Math.PI * 2);
-      ctx.fillStyle = meta.hex;
-      ctx.fill();
-      ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
-
-      // Mini crown
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.moveTo(x - r * 0.46, y + r * 0.28);
-      ctx.lineTo(x - r * 0.52, y - r * 0.25);
-      ctx.lineTo(x - r * 0.20, y + r * 0.04);
-      ctx.lineTo(x, y - r * 0.36);
-      ctx.lineTo(x + r * 0.20, y + r * 0.04);
-      ctx.lineTo(x + r * 0.52, y - r * 0.25);
-      ctx.lineTo(x + r * 0.46, y + r * 0.28);
-      ctx.closePath();
-      ctx.fill();
-      return;
-    }
-
-    if (this.tokenStyle === 'gem') {
-      ctx.beginPath();
-      ctx.moveTo(x, y - r * 1.12);
-      ctx.lineTo(x + r * 0.98, y);
-      ctx.lineTo(x, y + r * 1.12);
-      ctx.lineTo(x - r * 0.98, y);
-      ctx.closePath();
-      ctx.fillStyle = meta.hex;
-      ctx.fill();
-      ctx.strokeStyle = '#e0f2fe';
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(x, y - r * 0.55);
-      ctx.lineTo(x + r * 0.48, y);
-      ctx.lineTo(x, y + r * 0.55);
-      ctx.lineTo(x - r * 0.48, y);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(255,255,255,0.35)';
-      ctx.fill();
-      return;
-    }
-
-    // Default: Classic Ludo King Teardrop Pin (matching screenshot!)
-    const pinY = y - r * 0.34;
+  /**
+   * Cute, chubby baby-faced avatar token with big sparkling eyes, rosy cheeks, and colored baby hood.
+   */
+  _drawCuteBabyToken(ctx, x, y, r, meta) {
     ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(x, y + r * 0.85);
-    ctx.bezierCurveTo(
-      x - r * 1.15,
-      pinY + r * 0.35,
-      x - r * 1.05,
-      pinY - r * 1.05,
-      x,
-      pinY - r * 1.05
-    );
-    ctx.bezierCurveTo(
-      x + r * 1.05,
-      pinY - r * 1.05,
-      x + r * 1.15,
-      pinY + r * 0.35,
-      x,
-      y + r * 0.85
-    );
-    ctx.closePath();
 
-    const grad = ctx.createLinearGradient(x - r, pinY - r, x + r, y + r);
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(1, '#cbd5e1');
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // Colored inner gem
+    // 1. Colored chubby baby hoodie / ears
     ctx.beginPath();
-    ctx.arc(x, pinY - r * 0.08, r * 0.56, 0, Math.PI * 2);
+    ctx.arc(x - r * 0.72, y - r * 0.38, r * 0.32, 0, Math.PI * 2);
+    ctx.arc(x + r * 0.72, y - r * 0.38, r * 0.32, 0, Math.PI * 2);
     ctx.fillStyle = meta.hex;
     ctx.fill();
-    ctx.strokeStyle = meta.darkHex;
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    // Specular highlight
+    // Outer colored chubby circle hood
     ctx.beginPath();
-    ctx.arc(x - r * 0.16, pinY - r * 0.25, r * 0.17, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.arc(x, y, r * 0.98, 0, Math.PI * 2);
+    const hoodGrad = ctx.createRadialGradient(x - r * 0.25, y - r * 0.3, r * 0.1, x, y, r);
+    hoodGrad.addColorStop(0, meta.lightHex);
+    hoodGrad.addColorStop(1, meta.hex);
+    ctx.fillStyle = hoodGrad;
     ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // 2. Chubby baby face (warm soft peach)
+    ctx.beginPath();
+    ctx.ellipse(x, y + r * 0.08, r * 0.74, r * 0.68, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffe2c6';
+    ctx.fill();
+    ctx.strokeStyle = meta.darkHex;
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+
+    // 3. Cute little baby hair curl on forehead
+    ctx.beginPath();
+    ctx.arc(x, y - r * 0.44, r * 0.22, Math.PI * 0.1, Math.PI * 1.15);
+    ctx.strokeStyle = '#6d4c41';
+    ctx.lineWidth = Math.max(1.4, r * 0.14);
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // 4. Rosy chubby cheeks
+    ctx.fillStyle = 'rgba(255, 110, 140, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(x - r * 0.42, y + r * 0.22, r * 0.16, r * 0.10, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + r * 0.42, y + r * 0.22, r * 0.16, r * 0.10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 5. Big adorable sparkling eyes
+    const eyeOffsets = [-r * 0.27, r * 0.27];
+    const eyeY = y + r * 0.03;
+    const eyeR = r * 0.20;
+    for (const ex of eyeOffsets) {
+      // Dark iris
+      ctx.beginPath();
+      ctx.arc(x + ex, eyeY, eyeR, 0, Math.PI * 2);
+      ctx.fillStyle = '#111827';
+      ctx.fill();
+
+      // Big white catchlight
+      ctx.beginPath();
+      ctx.arc(x + ex - eyeR * 0.28, eyeY - eyeR * 0.3, eyeR * 0.38, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+
+      // Tiny second sparkle dot
+      ctx.beginPath();
+      ctx.arc(x + ex + eyeR * 0.3, eyeY + eyeR * 0.28, eyeR * 0.16, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+    }
+
+    // 6. Sweet tiny baby smile
+    ctx.beginPath();
+    ctx.arc(x, y + r * 0.27, r * 0.18, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.strokeStyle = '#7f1d1d';
+    ctx.lineWidth = Math.max(1.2, r * 0.11);
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
     ctx.restore();
   }
 
   _drawTokenNameTag(ctx, x, y, name, meta) {
     const label = (name || '').slice(0, 10);
+    if (!label) return;
     ctx.save();
-    ctx.font = `700 ${Math.max(8, Math.floor(this.cellSize * 0.24))}px system-ui, sans-serif`;
+    ctx.font = `700 ${Math.max(7.5, Math.floor(this.cellSize * 0.21))}px system-ui, sans-serif`;
     const textW = ctx.measureText(label).width;
     const padX = 4;
     const pillW = textW + padX * 2;
-    const pillH = Math.max(11, Math.floor(this.cellSize * 0.31));
+    const pillH = Math.max(10, Math.floor(this.cellSize * 0.28));
     const px = Math.max(2, Math.min(this.boardSize - pillW - 2, x - pillW / 2));
     const py = Math.max(2, Math.min(this.boardSize - pillH - 2, y - pillH / 2));
 
     this._roundRect(ctx, px, py, pillW, pillH, 4);
-    ctx.fillStyle = 'rgba(9, 17, 32, 0.86)';
+    ctx.fillStyle = 'rgba(7, 17, 40, 0.58)'; // Very small, semi-transparent label
     ctx.fill();
-    ctx.strokeStyle = meta.lightHex;
-    ctx.lineWidth = 0.9;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.lineWidth = 0.7;
     ctx.stroke();
 
-    ctx.fillStyle = '#f8fafc';
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.94)';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, px + pillW / 2, py + pillH / 2 + 0.4);

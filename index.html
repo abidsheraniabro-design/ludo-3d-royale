@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#071a42" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#071d49" />
   <meta name="author" content="Abid Sherani from Tipul" />
   <title>Ludo Royale — Abid Sherani</title>
   <link rel="manifest" href="./manifest.webmanifest" />
@@ -11,12 +11,12 @@
 </head>
 <body>
   <div id="app">
-    <!-- Ludo King Patterned Dark Royal Blue Game Layer -->
+    <!-- Full-Screen Edge-to-Edge Mobile Portrait Game Layer -->
     <div id="game-layer" class="game-layer hidden">
-      <!-- Compact Top Toolbar -->
+      <!-- Top Bar -->
       <header class="top-bar">
-        <div class="brand-pill">👑 LUDO ROYALE</div>
-        <div id="status-bar-text" class="status-bar-text">Tap your Dice to Roll!</div>
+        <div class="brand-pill">👶 LUDO ROYALE</div>
+        <div id="status-bar-text" class="status-bar-text">Tap Dice to Roll!</div>
         <div class="top-actions">
           <button id="btn-hint" class="icon-btn" title="Move Hint">💡</button>
           <button id="btn-mute" class="icon-btn" title="Mute / Unmute">🔊</button>
@@ -28,82 +28,73 @@
       <!-- Toast Banner -->
       <div id="toast-banner" class="toast-banner"></div>
 
-      <!-- Main Play Arena: Top Dice Row + 2D Board + Bottom Dice Row -->
+      <!-- Main Portrait Play Arena -->
       <main class="play-arena">
-        <!-- TOP CORNERS: Red (Left) & Green (Right) -->
-        <div class="dock-row dock-row-top">
-          <div id="dock-red" class="player-dock color-red dock-left">
-            <div class="dock-reaction-slot"></div>
-            <div class="dock-tray">
-              <div class="dock-token-badge">🔴</div>
-              <button type="button" class="player-dice-btn" aria-label="Red Player Dice">
-                <div class="dice-face-grid"></div>
-              </button>
-            </div>
-            <div class="turn-arrow arrow-left">◀</div>
-            <div class="dock-info">
-              <div class="dock-name">Red</div>
-              <div class="dock-sub">HUMAN · 🏠0/4</div>
-              <div class="dock-timer-track"><div class="dock-timer-fill"></div></div>
+        <!-- Top Corner Player Boxes: Red (Top-Left) & Green (Top-Right) -->
+        <div class="corner-row corner-row-top">
+          <div id="player-box-red" class="player-box color-red">
+            <div class="pbox-reaction-slot"></div>
+            <div class="pbox-avatar">👶</div>
+            <div class="pbox-meta">
+              <div class="pbox-name">Red</div>
+              <div class="pbox-sub">YOU · 🏠0/4</div>
+              <div class="pbox-timer-track"><div class="pbox-timer-fill"></div></div>
             </div>
           </div>
 
-          <div id="dock-green" class="player-dock color-green dock-right">
-            <div class="dock-reaction-slot"></div>
-            <div class="dock-info align-right">
-              <div class="dock-name">Green</div>
-              <div class="dock-sub">BOT · 🏠0/4</div>
-              <div class="dock-timer-track"><div class="dock-timer-fill"></div></div>
+          <div id="player-box-green" class="player-box color-green">
+            <div class="pbox-reaction-slot"></div>
+            <div class="pbox-meta align-right">
+              <div class="pbox-name">Green</div>
+              <div class="pbox-sub">BOT · 🏠0/4</div>
+              <div class="pbox-timer-track"><div class="pbox-timer-fill"></div></div>
             </div>
-            <div class="turn-arrow arrow-right">▶</div>
-            <div class="dock-tray">
-              <button type="button" class="player-dice-btn" aria-label="Green Player Dice">
-                <div class="dice-face-grid"></div>
-              </button>
-              <div class="dock-token-badge">🟢</div>
-            </div>
+            <div class="pbox-avatar">👶</div>
           </div>
         </div>
 
-        <!-- CENTER 2D LUDO KING BOARD -->
+        <!-- Center 1:1 Square Board (96% screen width, 1036/1080 scaler) -->
         <div class="board-stage">
           <div class="board-frame">
             <canvas id="board-2d-canvas"></canvas>
           </div>
         </div>
 
-        <!-- BOTTOM CORNERS: Blue (Left) & Yellow (Right) -->
-        <div class="dock-row dock-row-bottom">
-          <div id="dock-blue" class="player-dock color-blue dock-left">
-            <div class="dock-reaction-slot"></div>
-            <div class="dock-tray">
-              <div class="dock-token-badge">🔵</div>
-              <button type="button" class="player-dice-btn" aria-label="Blue Player Dice">
-                <div class="dice-face-grid"></div>
-              </button>
-            </div>
-            <div class="turn-arrow arrow-left">◀</div>
-            <div class="dock-info">
-              <div class="dock-name">Player 1</div>
-              <div class="dock-sub">HUMAN · 🏠0/4</div>
-              <div class="dock-timer-track"><div class="dock-timer-fill"></div></div>
+        <!-- Bottom Corner Player Boxes: Blue (Bottom-Left) & Yellow (Bottom-Right) -->
+        <div class="corner-row corner-row-bottom">
+          <div id="player-box-blue" class="player-box color-blue">
+            <div class="pbox-reaction-slot"></div>
+            <div class="pbox-avatar">👶</div>
+            <div class="pbox-meta">
+              <div class="pbox-name">Blue</div>
+              <div class="pbox-sub">YOU · 🏠0/4</div>
+              <div class="pbox-timer-track"><div class="pbox-timer-fill"></div></div>
             </div>
           </div>
 
-          <div id="dock-yellow" class="player-dock color-yellow dock-right">
-            <div class="dock-reaction-slot"></div>
-            <div class="dock-info align-right">
-              <div class="dock-name">Yellow</div>
-              <div class="dock-sub">BOT · 🏠0/4</div>
-              <div class="dock-timer-track"><div class="dock-timer-fill"></div></div>
+          <div id="player-box-yellow" class="player-box color-yellow">
+            <div class="pbox-reaction-slot"></div>
+            <div class="pbox-meta align-right">
+              <div class="pbox-name">Yellow</div>
+              <div class="pbox-sub">BOT · 🏠0/4</div>
+              <div class="pbox-timer-track"><div class="pbox-timer-fill"></div></div>
             </div>
-            <div class="turn-arrow arrow-right">▶</div>
-            <div class="dock-tray">
-              <button type="button" class="player-dice-btn" aria-label="Yellow Player Dice">
-                <div class="dice-face-grid"></div>
-              </button>
-              <div class="dock-token-badge">🟡</div>
+            <div class="pbox-avatar">👶</div>
+          </div>
+        </div>
+
+        <!-- Bottom Center Dice Area with Yellow Turn Arrow -->
+        <div class="bottom-dice-zone">
+          <div id="center-dice-tray" class="center-dice-tray">
+            <span class="yellow-turn-arrow arrow-left">▶</span>
+            <div class="center-dice-meta">
+              <span id="center-dice-owner" class="center-dice-owner">Blue</span>
+              <span class="center-dice-hint">TURN</span>
             </div>
+            <button id="center-dice-btn" class="center-dice-btn" type="button" aria-label="Roll Dice">
+              <div id="center-dice-face" class="dice-face-grid"></div>
+            </button>
+            <span class="yellow-turn-arrow arrow-right">◀</span>
           </div>
         </div>
       </main>
@@ -112,7 +103,7 @@
     <!-- Opening Splash Screen -->
     <div id="splash-screen" class="splash-screen" role="dialog" aria-label="Welcome">
       <div class="splash-content">
-        <div class="splash-dice">🎲</div>
+        <div class="splash-dice">👶🎲</div>
         <h1 class="splash-title">LUDO ROYALE</h1>
         <div class="splash-dev-box">
           <span class="splash-dev-label">DEVELOPED BY</span>
@@ -126,30 +117,11 @@
       </div>
     </div>
 
-    <!-- Ludo King Style Lobby & Player Setup Modal -->
+    <!-- Setup Screen (4 Corner Boxes for Optional Player Names) -->
     <div id="setup-modal" class="modal-backdrop">
       <div class="lk-panel setup-card">
-        <div class="lk-banner-title">SELECT TOKEN</div>
-        <div class="token-selector-strip">
-          <button type="button" class="token-opt active" data-token-style="pin">
-            <span class="tok-ico">📍</span>
-            <span class="tok-lbl">Pin</span>
-          </button>
-          <button type="button" class="token-opt" data-token-style="disc">
-            <span class="tok-ico">✪</span>
-            <span class="tok-lbl">Disc</span>
-          </button>
-          <button type="button" class="token-opt" data-token-style="crown">
-            <span class="tok-ico">👑</span>
-            <span class="tok-lbl">Crown</span>
-          </button>
-          <button type="button" class="token-opt" data-token-style="gem">
-            <span class="tok-ico">💎</span>
-            <span class="tok-lbl">Gem</span>
-          </button>
-        </div>
+        <div class="lk-banner-title">👶 CUTE BABY LUDO</div>
 
-        <div class="lk-section-head">SELECT GAME</div>
         <div class="mode-selector-row">
           <button type="button" class="lk-mode-btn active" data-game-mode="classic">
             <span class="mode-radio"></span>
@@ -164,13 +136,13 @@
         <div class="player-count-bar">
           <span class="section-label">PLAYERS</span>
           <div class="count-pills">
-            <button type="button" class="count-pill active" data-player-count="2">2P</button>
+            <button type="button" class="count-pill" data-player-count="2">2P</button>
             <button type="button" class="count-pill" data-player-count="3">3P</button>
-            <button type="button" class="count-pill" data-player-count="4">4P</button>
+            <button type="button" class="count-pill active" data-player-count="4">4P</button>
           </div>
         </div>
 
-        <div id="setup-player-rows" class="setup-player-rows"></div>
+        <div id="setup-player-rows" class="setup-corner-grid"></div>
 
         <button id="start-match-btn" class="lk-next-btn" type="button">
           Next / Play
@@ -183,7 +155,7 @@
     <div id="pause-modal" class="modal-backdrop hidden">
       <div class="lk-panel compact-card">
         <h2>⏸️ Game Paused</h2>
-        <p>Roll 6 to open · 3×6 loses turn · Star cells are safe · Capture gives 😎 for 25s!</p>
+        <p>Roll 6 to open · 3rd roll excludes 6 (1–5) · Star cells are safe · Capture gives 😎 for 25s!</p>
         <div class="modal-btn-stack">
           <button id="btn-resume" class="lk-next-btn" type="button">▶️ Resume</button>
           <button id="btn-pause-restart" class="secondary-cta" type="button">🔄 New Match</button>

@@ -1,4 +1,4 @@
-// Ludo King-style synthesized sound effects via Web Audio API (100% offline, crisp & zero latency)
+// Cute & Ludo King-style synthesized sound effects via Web Audio API (100% offline)
 
 export class SoundManager {
   constructor() {
@@ -40,7 +40,7 @@ export class SoundManager {
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), t0 + duration);
     }
     gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.linearRampToValueAtTime(gainVal, t0 + 0.008);
+    gain.gain.linearRampToValueAtTime(gainVal, t0 + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -48,14 +48,14 @@ export class SoundManager {
     osc.stop(t0 + duration + 0.02);
   }
 
-  _noiseClick(offset = 0, duration = 0.025, filterFreq = 1800, gainVal = 0.12) {
+  _noiseBurst(offset = 0, duration = 0.03, filterFreq = 1600, q = 1.6, gainVal = 0.12) {
     const ctx = this._ensureContext();
     if (!ctx) return;
     const sampleCount = Math.max(1, Math.floor(ctx.sampleRate * duration));
     const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < sampleCount; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sampleCount * 0.4));
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sampleCount * 0.42));
     }
 
     const src = ctx.createBufferSource();
@@ -64,7 +64,7 @@ export class SoundManager {
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.value = filterFreq;
-    filter.Q.value = 1.8;
+    filter.Q.value = q;
 
     const gain = ctx.createGain();
     gain.gain.value = gainVal;
@@ -76,60 +76,95 @@ export class SoundManager {
   }
 
   playClick() {
-    this._tone(740, 0.045, 'triangle', 0, 0.08, 520);
+    this._tone(720, 0.045, 'triangle', 0, 0.08, 520);
   }
 
-  // Ludo King dice rattle: rapid cup-shake clicks + crisp landing pop
+  // Realistic dice shaking & rolling rattle
   playDiceRoll() {
     const rattleOffsets = [0, 0.048, 0.095, 0.145, 0.198, 0.255, 0.315, 0.38];
     rattleOffsets.forEach((off, i) => {
-      const pitch = 1400 + ((i * 290) % 900);
-      this._noiseClick(off, 0.026, pitch, 0.13 - i * 0.008);
-      this._tone(320 + (i % 3) * 55, 0.028, 'triangle', off, 0.05, 190);
+      const pitch = 1350 + ((i * 290) % 950);
+      this._noiseBurst(off, 0.026, pitch, 1.8, 0.13 - i * 0.008);
+      this._tone(310 + (i % 3) * 55, 0.028, 'triangle', off, 0.045, 190);
     });
-    // Final landing settle pop
-    this._tone(480, 0.06, 'sine', 0.43, 0.11, 290);
+    this._tone(470, 0.06, 'sine', 0.43, 0.11, 285);
   }
 
-  // Classic Ludo King hollow "tok-bloop" token step sound
+  // Soft cute "boing / tap" as the baby token hops
   playHop(stepIdx = 0) {
-    const base = 520 + Math.min(stepIdx, 5) * 28;
-    this._tone(base, 0.065, 'sine', 0, 0.14, base * 1.48);
-    this._noiseClick(0, 0.015, 1100, 0.045);
+    const base = 440 + Math.min(stepIdx, 5) * 26;
+    this._tone(base, 0.085, 'sine', 0, 0.13, base * 1.52);
+    this._noiseBurst(0, 0.014, 950, 1.4, 0.035);
   }
 
-  // Token leaves base on rolling 6
+  // Cute pop chime when a baby token comes out on 6
   playOpenToken() {
-    this._tone(523.25, 0.09, 'triangle', 0, 0.14, 659.25);
-    this._tone(783.99, 0.14, 'sine', 0.065, 0.15, 1046.5);
+    this._tone(523.25, 0.09, 'sine', 0, 0.14, 698.46);
+    this._tone(783.99, 0.15, 'triangle', 0.07, 0.13, 1046.5);
   }
 
-  // Safe star landing chime
   playSafeStar() {
-    this._tone(880, 0.1, 'sine', 0, 0.09);
-    this._tone(1174.66, 0.15, 'sine', 0.06, 0.09);
+    this._tone(880, 0.1, 'sine', 0, 0.085);
+    this._tone(1174.66, 0.14, 'sine', 0.06, 0.085);
   }
 
-  // Capture cut sound + sad "aww" descending tone for victim 😭
-  playSadAww() {
-    this._noiseClick(0, 0.045, 900, 0.16);
-    this._tone(440, 0.18, 'triangle', 0.03, 0.14, 330);
-    this._tone(330, 0.44, 'sawtooth', 0.19, 0.075, 196);
-    this._tone(246.94, 0.42, 'sine', 0.21, 0.12, 164.81);
+  // Soft, light cute baby crying sound ("halka sa baby ka rona")
+  playBabyCry() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+
+    const cries = [
+      { offset: 0.02, fStart: 780, fMid: 920, fEnd: 560, dur: 0.28 },
+      { offset: 0.33, fStart: 740, fMid: 860, fEnd: 510, dur: 0.34 },
+      { offset: 0.71, fStart: 670, fMid: 730, fEnd: 450, dur: 0.30 },
+    ];
+
+    for (const c of cries) {
+      const t0 = ctx.currentTime + c.offset;
+      const osc = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(c.fStart, t0);
+      osc.frequency.linearRampToValueAtTime(c.fMid, t0 + c.dur * 0.32);
+      osc.frequency.exponentialRampToValueAtTime(c.fEnd, t0 + c.dur);
+
+      // Gentle vibrato for cute baby sob
+      lfo.type = 'sine';
+      lfo.frequency.value = 13;
+      lfoGain.gain.value = 18;
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+
+      // Soft rounded lowpass so it's warm and gentle, never harsh
+      filter.type = 'lowpass';
+      filter.frequency.value = 1550;
+
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(0.085, t0 + 0.045);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + c.dur);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      lfo.start(t0);
+      osc.start(t0);
+      lfo.stop(t0 + c.dur + 0.02);
+      osc.stop(t0 + c.dur + 0.02);
+    }
   }
 
-  // Cool "swag" chime for capturer 😎 (25s glasses trigger)
+  // Cool "swag" chime for 😎 (25s glasses reaction)
   playSwagChime() {
     const notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
     notes.forEach((n, idx) => {
-      this._tone(n, 0.2, idx % 2 === 0 ? 'triangle' : 'sine', idx * 0.055, 0.12);
+      this._tone(n, 0.2, idx % 2 === 0 ? 'triangle' : 'sine', idx * 0.055, 0.11);
     });
-    this._tone(130.81, 0.24, 'triangle', 0, 0.15, 196);
-  }
-
-  playThreeSixes() {
-    this._tone(330, 0.13, 'sawtooth', 0, 0.09, 240);
-    this._tone(235, 0.22, 'sawtooth', 0.13, 0.09, 145);
+    this._tone(130.81, 0.22, 'triangle', 0, 0.14, 196);
   }
 
   playHomeFinish() {
@@ -140,13 +175,42 @@ export class SoundManager {
   }
 
   playTick() {
-    this._tone(980, 0.03, 'square', 0, 0.04, 720);
+    this._tone(960, 0.03, 'square', 0, 0.035, 700);
   }
 
-  playVictory() {
-    const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
-    chord.forEach((n, i) => {
-      this._tone(n, 0.44, 'triangle', i * 0.075, 0.14);
+  // Loud Clapping (Talia) & Cheering fanfare for podium winners
+  playApplauseAndCheer() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+
+    // Bright fanfare chord
+    const fanfare = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    fanfare.forEach((n, i) => {
+      this._tone(n, 0.42, 'triangle', i * 0.065, 0.12);
     });
+
+    // Dense applause claps (Talia) across ~1.8 seconds
+    for (let i = 0; i < 24; i++) {
+      const off = 0.04 + i * 0.072 + Math.random() * 0.03;
+      const freq = 1100 + Math.random() * 1400;
+      const vol = 0.12 + Math.random() * 0.08;
+      this._noiseBurst(off, 0.045, freq, 1.1, vol);
+    }
+
+    // Crowd cheer swell (warm filtered noise + rising whoop)
+    this._noiseBurst(0.1, 1.35, 900, 0.7, 0.11);
+    this._tone(587.33, 0.45, 'sine', 0.15, 0.08, 880);
+    this._tone(783.99, 0.45, 'sine', 0.35, 0.07, 1046.5);
+  }
+
+  // Soft, encouraging clapping sound for Last place ("BEST OF LUCK BUDDY, NEXT TIME")
+  playSoftApplause() {
+    for (let i = 0; i < 10; i++) {
+      const off = 0.05 + i * 0.11 + Math.random() * 0.03;
+      const freq = 1000 + Math.random() * 700;
+      this._noiseBurst(off, 0.038, freq, 1.3, 0.065);
+    }
+    this._tone(392, 0.22, 'sine', 0.05, 0.07, 440);
+    this._tone(493.88, 0.28, 'sine', 0.22, 0.07, 523.25);
   }
 }

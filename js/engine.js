@@ -44,11 +44,13 @@ export class LudoEngine {
     const players = playerConfigs.slice(0, count).map((cfg, idx) => {
       const color = cfg.color && COLOR_META[cfg.color] ? cfg.color : seats[idx];
       const fallbackName = `Player ${idx + 1}`;
+      const enteredName = (cfg.name || '').trim();
       return {
         index: idx,
         id: `p${idx}`,
         color,
-        name: (cfg.name || '').trim() || fallbackName,
+        tokenLabel: enteredName, // Empty string when blank/skipped -> no floating label on token
+        name: enteredName || fallbackName,
         type: cfg.type === 'ai' ? 'ai' : 'human',
         difficulty: cfg.difficulty || 'medium',
         finished: false,
@@ -181,10 +183,19 @@ export class LudoEngine {
       return null;
     }
 
-    const value =
-      forcedValue != null
-        ? Math.max(1, Math.min(6, Math.floor(forcedValue)))
-        : Math.floor(Math.random() * 6) + 1;
+    // Modified 6 Rule: on the 3rd turn after two consecutive 6s, 6 is excluded (1..5 only) and turn is NOT cancelled
+    let value;
+    if (this.state.consecutiveSixes === 2) {
+      value =
+        forcedValue != null
+          ? Math.max(1, Math.min(5, Math.floor(forcedValue)))
+          : Math.floor(Math.random() * 5) + 1;
+    } else {
+      value =
+        forcedValue != null
+          ? Math.max(1, Math.min(6, Math.floor(forcedValue)))
+          : Math.floor(Math.random() * 6) + 1;
+    }
 
     const player = this.getCurrentPlayer();
     this.state.diceValue = value;
@@ -193,25 +204,6 @@ export class LudoEngine {
       this.state.consecutiveSixes += 1;
     } else {
       this.state.consecutiveSixes = 0;
-    }
-
-    // Three consecutive 6s forfeits the turn
-    if (this.state.consecutiveSixes >= 3) {
-      this.state.validMoves = [];
-      this.events.emit('onDiceRolled', {
-        playerIndex: player.index,
-        player,
-        value,
-        consecutiveSixes: this.state.consecutiveSixes,
-        threeSixesForfeit: true,
-        validMoves: [],
-      });
-      this.events.emit('onThreeSixes', {
-        playerIndex: player.index,
-        player,
-      });
-      this._advanceTurn();
-      return { value, threeSixesForfeit: true, validMoves: [] };
     }
 
     const validMoves = this.getValidMoves(player.index, value);
@@ -223,11 +215,11 @@ export class LudoEngine {
         player,
         value,
         consecutiveSixes: this.state.consecutiveSixes,
-        threeSixesForfeit: false,
+        sixExcluded: false,
         validMoves: [],
       });
       this._advanceTurn();
-      return { value, threeSixesForfeit: false, validMoves: [] };
+      return { value, validMoves: [] };
     }
 
     this.state.phase = 'WAIT_MOVE';
@@ -236,11 +228,10 @@ export class LudoEngine {
       player,
       value,
       consecutiveSixes: this.state.consecutiveSixes,
-      threeSixesForfeit: false,
       validMoves,
     });
 
-    return { value, threeSixesForfeit: false, validMoves };
+    return { value, validMoves };
   }
 
   moveToken(tokenId) {
@@ -444,6 +435,7 @@ export class LudoEngine {
         rank,
         playerIndex,
         name: player.name,
+        tokenLabel: player.tokenLabel,
         color: player.color,
         type: player.type,
         captures: player.captures,

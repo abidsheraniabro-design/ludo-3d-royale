@@ -13,6 +13,18 @@ test('Board track has 52 unique cells and valid safe zones', () => {
   assert.equal(SAFE_INDICES.size, 8);
 });
 
+test('Empty Name Rule keeps tokenLabel empty when skipped or blank', () => {
+  const bus = new GameEventBus();
+  const engine = new LudoEngine(bus);
+  engine.initMatch([
+    { name: '', type: 'human' },
+    { name: '  Ali  ', type: 'human' },
+  ]);
+
+  assert.equal(engine.state.players[0].tokenLabel, '');
+  assert.equal(engine.state.players[1].tokenLabel, 'Ali');
+});
+
 test('Opening token requires rolling a 6 and grants bonus turn', () => {
   const bus = new GameEventBus();
   const engine = new LudoEngine(bus);
@@ -53,28 +65,32 @@ test('Quick mode starts with 2 tokens and 1 already open on Start cell', () => {
   assert.equal(roll.validMoves[0].toProgress, 3);
 });
 
-test('Three consecutive 6s forfeits turn and emits onThreeSixes', () => {
+test('Modified 6 Rule: after two consecutive 6s, third roll excludes 6 (1..5) and keeps turn', () => {
   const bus = new GameEventBus();
   const engine = new LudoEngine(bus);
-  let forfeited = false;
-  bus.on('onThreeSixes', () => {
-    forfeited = true;
-  });
-
   engine.initMatch([
-    { name: 'Player 1', type: 'human' },
-    { name: 'Player 2', type: 'human' },
+    { name: 'P1', type: 'human' },
+    { name: 'P2', type: 'human' },
   ]);
 
   const r1 = engine.rollDice(6);
   engine.moveToken(r1.validMoves[0].tokenId);
+  assert.equal(engine.state.consecutiveSixes, 1);
+
   const r2 = engine.rollDice(6);
   engine.moveToken(r2.validMoves[1].tokenId);
-  const r3 = engine.rollDice(6);
+  assert.equal(engine.state.consecutiveSixes, 2);
+  assert.equal(engine.state.currentTurnIndex, 0);
 
-  assert.equal(r3.threeSixesForfeit, true);
-  assert.equal(forfeited, true);
-  assert.equal(engine.state.currentTurnIndex, 1);
+  // Even over many random trials, 3rd roll when consecutiveSixes === 2 never produces 6 and keeps phase WAIT_MOVE
+  for (let trial = 0; trial < 30; trial++) {
+    engine.state.phase = 'WAIT_ROLL';
+    engine.state.consecutiveSixes = 2;
+    const r3 = engine.rollDice();
+    assert.ok(r3.value >= 1 && r3.value <= 5, `Expected 1..5, got ${r3.value}`);
+    assert.equal(engine.state.phase, 'WAIT_MOVE');
+    assert.equal(engine.state.currentTurnIndex, 0);
+  }
 });
 
 test('Capture on non-safe cell emits onCapture and resets victim token, while safe cell blocks capture', () => {
@@ -89,7 +105,7 @@ test('Capture on non-safe cell emits onCapture and resets victim token, while sa
   ]);
 
   const victimToken = engine.state.players[1].tokens[0];
-  victimToken.progress = 2; // yellow start 26 + 2 = 28
+  victimToken.progress = 2;
   const victimTrackIdx = getTrackIndex('yellow', 2);
   assert.equal(SAFE_INDICES.has(victimTrackIdx), false);
 
@@ -104,8 +120,8 @@ test('Capture on non-safe cell emits onCapture and resets victim token, while sa
   assert.equal(victimToken.progress, -1);
   assert.equal(moveRes.bonusTurn, true);
 
-  victimToken.progress = 8; // track index 34 (star safe)
-  attackerToken.progress = 31; // 31 + 3 = 34
+  victimToken.progress = 8;
+  attackerToken.progress = 31;
   const rollSafe = engine.rollDice(3);
   engine.moveToken(rollSafe.validMoves[0].tokenId);
   assert.equal(captureEvents.length, 1);
