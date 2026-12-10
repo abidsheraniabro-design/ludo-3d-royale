@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1424" />
+  <meta name="author" content="Abid Sherani from Tipul" />
+  <title>3D Ludo Royale — Abid Sherani</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <!-- 3D Canvas & CSS2DRenderer container -->
+    <div id="board-3d-container"></div>
+
+    <!-- In-Game HUD Overlay -->
+    <div id="hud-layer" class="hidden">
+      <!-- Top Bar -->
+      <header class="top-bar">
+        <div class="brand-pill">🎲 3D LUDO</div>
+        <div id="scoreboard-list" class="scoreboard-list"></div>
+        <div class="top-actions">
+          <button id="btn-camera" class="icon-btn" title="Switch Camera View">🧭 Top</button>
+          <button id="btn-zoom-in" class="icon-btn" title="Zoom In">＋</button>
+          <button id="btn-zoom-out" class="icon-btn" title="Zoom Out">－</button>
+          <button id="btn-hint" class="icon-btn" title="Beginner Move Hint">💡</button>
+          <button id="btn-mute" class="icon-btn" title="Mute / Unmute">🔊</button>
+          <button id="btn-pause" class="icon-btn" title="Pause">⏸️</button>
+          <button id="btn-restart" class="icon-btn danger" title="Restart">🔄</button>
+        </div>
+      </header>
+
+      <!-- 4 Corner Player Avatars with Live Emoji Reaction Slots -->
+      <div class="avatars-grid">
+        <div id="avatar-red" class="avatar-card corner-tl color-red">
+          <div class="avatar-reaction-slot"></div>
+          <div class="avatar-orb">🔴</div>
+          <div class="avatar-meta">
+            <div class="avatar-name">Player 1</div>
+            <div class="avatar-type">HUMAN</div>
+            <div class="avatar-score">🏠 0/4 · ⚔️ 0</div>
+          </div>
+        </div>
+
+        <div id="avatar-green" class="avatar-card corner-tr color-green">
+          <div class="avatar-reaction-slot"></div>
+          <div class="avatar-orb">🟢</div>
+          <div class="avatar-meta">
+            <div class="avatar-name">Player 2</div>
+            <div class="avatar-type">BOT</div>
+            <div class="avatar-score">🏠 0/4 · ⚔️ 0</div>
+          </div>
+        </div>
+
+        <div id="avatar-blue" class="avatar-card corner-bl color-blue">
+          <div class="avatar-reaction-slot"></div>
+          <div class="avatar-orb">🔵</div>
+          <div class="avatar-meta">
+            <div class="avatar-name">Player 4</div>
+            <div class="avatar-type">BOT</div>
+            <div class="avatar-score">🏠 0/4 · ⚔️ 0</div>
+          </div>
+        </div>
+
+        <div id="avatar-yellow" class="avatar-card corner-br color-yellow">
+          <div class="avatar-reaction-slot"></div>
+          <div class="avatar-orb">🟡</div>
+          <div class="avatar-meta">
+            <div class="avatar-name">Player 3</div>
+            <div class="avatar-type">BOT</div>
+            <div class="avatar-score">🏠 0/4 · ⚔️ 0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toast Banner -->
+      <div id="toast-banner" class="toast-banner"></div>
+
+      <!-- Bottom Control Dock -->
+      <footer class="bottom-dock">
+        <div class="turn-panel">
+          <div class="turn-header">
+            <span id="turn-color-dot" class="turn-color-dot"></span>
+            <span id="turn-player-name" class="turn-player-name">Player 1</span>
+            <span id="turn-timer-sec" class="turn-timer-sec">25s</span>
+          </div>
+          <div class="turn-timer-track">
+            <div id="turn-timer-fill" class="turn-timer-fill"></div>
+          </div>
+          <div id="turn-status-text" class="turn-status-text">Tap Dice to Roll!</div>
+        </div>
+
+        <button id="roll-dice-btn" class="roll-dice-btn" type="button">
+          <span id="dice-readout" class="dice-readout">🎲</span>
+          <span class="roll-btn-label">ROLL DICE</span>
+        </button>
+      </footer>
+    </div>
+
+    <!-- Opening Splash Screen -->
+    <div id="splash-screen" class="splash-screen" role="dialog" aria-label="Welcome">
+      <div class="splash-content">
+        <div class="splash-dice">🎲</div>
+        <h1 class="splash-title">3D LUDO ROYALE</h1>
+        <div class="splash-dev-box">
+          <span class="splash-dev-label">DEVELOPED BY</span>
+          <span class="splash-dev-name">Abid Sherani</span>
+          <span class="splash-dev-loc">Tipul</span>
+        </div>
+        <div class="splash-loader-track">
+          <div class="splash-loader-bar"></div>
+        </div>
+        <div class="splash-tap-hint">Tap anywhere to continue</div>
+      </div>
+    </div>
+
+    <!-- Player Setup Modal (Shown before match starts) -->
+    <div id="setup-modal" class="modal-backdrop">
+      <div class="modal-card setup-card">
+        <div class="modal-header">
+          <h1>🎲 3D LUDO ROYALE</h1>
+          <p>Set player names for your 3D tokens &amp; choose Human or AI Bots</p>
+        </div>
+
+        <div class="player-count-bar">
+          <span class="section-label">Players</span>
+          <div class="count-pills">
+            <button type="button" class="count-pill" data-player-count="2">2 Players</button>
+            <button type="button" class="count-pill" data-player-count="3">3 Players</button>
+            <button type="button" class="count-pill active" data-player-count="4">4 Players</button>
+          </div>
+        </div>
+
+        <div id="setup-player-rows" class="setup-player-rows"></div>
+
+        <button id="start-match-btn" class="primary-cta" type="button">
+          🚀 START 3D MATCH
+        </button>
+        <div class="dev-credit">Developed by <strong>Abid Sherani</strong> · From Tipul</div>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="pause-modal" class="modal-backdrop hidden">
+      <div class="modal-card compact-card">
+        <h2>⏸️ Game Paused</h2>
+        <p>Rules: Roll 6 to open · 3×6 loses turn · Star cells are safe · Capture gives 😎 for 25s!</p>
+        <div class="modal-btn-stack">
+          <button id="btn-resume" class="primary-cta" type="button">▶️ Resume Match</button>
+          <button id="btn-pause-restart" class="secondary-cta" type="button">🔄 New Match Setup</button>
+        </div>
+        <div class="dev-credit">Developer: <strong>Abid Sherani</strong> (Tipul)</div>
+      </div>
+    </div>
+
+    <!-- Restart Confirmation Modal (no native confirm) -->
+    <div id="confirm-restart-modal" class="modal-backdrop hidden">
+      <div class="modal-card compact-card">
+        <h2>🔄 Restart Match?</h2>
+        <p>Current board progress will be reset and you will return to Player Setup.</p>
+        <div class="modal-btn-row">
+          <button id="btn-confirm-restart-no" class="secondary-cta" type="button">Cancel</button>
+          <button id="btn-confirm-restart-yes" class="danger-cta" type="button">Restart</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- End-Game Results / Podium Modal -->
+    <div id="results-modal" class="modal-backdrop hidden">
+      <div class="modal-card results-card">
+        <div class="results-header">
+          <div class="trophy-burst">🏆</div>
+          <h2>MATCH PODIUM</h2>
+          <p>Final Rankings &amp; Championship Titles</p>
+        </div>
+
+        <div id="podium-cards" class="podium-cards"></div>
+
+        <div id="share-feedback" class="share-feedback"></div>
+
+        <div class="modal-btn-row">
+          <button id="btn-play-again" class="primary-cta" type="button">🎲 Play Again</button>
+          <button id="btn-share-result" class="secondary-cta" type="button">📤 Share Result</button>
+        </div>
+        <div class="dev-credit">Developed by <strong>Abid Sherani</strong> · From Tipul</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

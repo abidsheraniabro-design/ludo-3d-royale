@@ -1,0 +1,60 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js and run engine tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run Ludo Engine Tests
+        run: node --test tests/engine.test.mjs
+
+      - name: Copy Web Game into Android Assets
+        run: |
+          mkdir -p android/app/src/main/assets
+          cp index.html manifest.webmanifest icon-192.png icon-512.png android/app/src/main/assets/
+          cp -r css js android/app/src/main/assets/
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build Debug APK
+        working-directory: android
+        run: gradle assembleDebug
+
+      - name: Rename APK Artifact
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk 3D-Ludo-Royale-Abid-Sherani.apk
+
+      - name: Publish APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: "3D Ludo Royale v1.0.0 (Abid Sherani)"
+          body: "3D Ludo Royale APK built automatically. Developed by Abid Sherani (Tipul)."
+          files: 3D-Ludo-Royale-Abid-Sherani.apk
+          make_latest: true

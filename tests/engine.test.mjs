@@ -1,0 +1,166 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { GameEventBus } from '../js/events.js';
+import { LudoEngine, getTrackIndex, getTokenBoardCoord } from '../js/engine.js';
+import { chooseBestMove } from '../js/ai.js';
+import { SAFE_INDICES, TRACK_CELLS, getTitleForRank } from '../js/constants.js';
+
+test('Board track has 52 unique cells and valid safe zones', () => {
+  assert.equal(TRACK_CELLS.length, 52);
+  const keys = new Set(TRACK_CELLS.map((c) => `${c.col},${c.row}`));
+  assert.equal(keys.size, 52);
+  assert.equal(SAFE_INDICES.size, 8);
+});
+
+test('Opening token requires rolling a 6 and grants bonus turn', () => {
+  const bus = new GameEventBus();
+  const engine = new LudoEngine(bus);
+  engine.initMatch([
+    { name: 'Ali', type: 'human' },
+    { name: 'Bot', type: 'ai' },
+  ]);
+
+  // Roll 4 -> all tokens in base -> no valid moves -> turn passes
+  const r1 = engine.rollDice(4);
+  assert.equal(r1.validMoves.length, 0);
+  assert.equal(engine.state.currentTurnIndex, 1);
+
+  // Player 2 rolls 6 -> can open any of 4 tokens
+  const r2 = engine.rollDice(6);
+  assert.equal(r2.validMoves.length, 4);
+  const m2 = engine.moveToken(r2.validMoves[0].tokenId);
+  assert.equal(m2.bonusTurn, true);
+  assert.equal(engine.state.currentTurnIndex, 1);
+  assert.equal(engine.getTokenById(r2.validMoves[0].tokenId).progress, 0);
+});
+
+test('Three consecutive 6s forfeits turn and emits onThreeSixes', () => {
+  const bus = new GameEventBus();
+  const engine = new LudoEngine(bus);
+  let forfeited = false;
+  bus.on('onThreeSixes', () => {
+    forfeited = true;
+  });
+
+  engine.initMatch([
+    { name: 'Player 1', type: 'human' },
+    { name: 'Player 2', type: 'human' },
+  ]);
+
+  const r1 = engine.rollDice(6);
+  engine.moveToken(r1.validMoves[0].tokenId);
+  const r2 = engine.rollDice(6);
+  engine.moveToken(r2.validMoves[1].tokenId);
+  const r3 = engine.rollDice(6);
+
+  assert.equal(r3.threeSixesForfeit, true);
+  assert.equal(forfeited, true);
+  assert.equal(engine.state.currentTurnIndex, 1);
+});
+
+test('Capture on non-safe cell emits onCapture and resets victim token, while safe cell blocks capture', () => {
+  const bus = new GameEventBus();
+  const engine = new LudoEngine(bus);
+  const captureEvents = [];
+  bus.on('onCapture', (d) => captureEvents.push(d));
+
+  engine.initMatch([
+    { name: 'Attacker', type: 'human' }, // red
+    { name: 'Victim', type: 'human' },   // yellow (startIndex 26)
+  ]);
+
+  // Put yellow token at progress 2 (track index 28, non-safe)
+  const victimToken = engine.state.players[1].tokens[0];
+  victimToken.progress = 2;
+  const victimTrackIdx = getTrackIndex('yellow', 2);
+  assert.equal(SAFE_INDICES.has(victimTrackIdx), false);
+
+  // Put red token at progress 25 (track index 25) and roll 3 -> lands on 28!
+  const attackerToken = engine.state.players[0].tokens[0];
+  attackerToken.progress = 25;
+  const roll = engine.rollDice(3);
+  const moveRes = engine.moveToken(roll.validMoves[0].tokenId);
+
+  assert.equal(captureEvents.length, 1);
+  assert.equal(captureEvents[0].capturerName, 'Attacker');
+  assert.equal(captureEvents[0].victimName, 'Victim');
+  assert.equal(victimToken.progress, -1);
+  assert.equal(moveRes.bonusTurn, true);
+
+  // Now test safe star cell (track index 34 -> yellow progress 8, red progress 34)
+  victimToken.progress = 8; // track index 34 (star safe)
+  attackerToken.progress = 31; // 31 + 3 = 34
+  const rollSafe = engine.rollDice(3);
+  engine.moveToken(rollSafe.validMoves[0].tokenId);
+  assert.equal(captureEvents.length, 1); // No new capture!
+  assert.equal(victimToken.progress, 8);
+});
+
+test('Hard AI prioritizes capturing opponent over passive move', () => {
+  const bus = new GameEventBus();
+  const engine = new LudoEngine(bus);
+  engine.initMatch([
+    { name: 'Bot', type: 'ai', difficulty: 'hard' },
+    { name: 'Opp', type: 'human' },
+  ]);
+
+  const botTokA = engine.state.players[0].tokens[0];
+  const botTokB = engine.state.players[0].tokens[1];
+  const oppTok = engine.state.players[1].tokens[0];
+
+  botTokA.progress = 24; // +4 => 28 (captures opp)
+  botTokB.progress = 5;  // +4 => 9 (plain move)
+  oppTok.progress = 2;   // track index 28
+
+  engine.rollDice(4);
+  const best = chooseBestMove(engine.state, 0, 'hard');
+  assert.equal(best.tokenId, botTokA.id);
+});
+
+test('End-game podium ranks and titles match specification', () => {
+  assert.equal(getTitleForRank(1, 4).title, 'CONQUERER');
+  assert.equal(getTitleForRank(1, 4).badge, '💎');
+  assert.equal(getTitleForRank(2, 4).title, 'KING');
+  assert.equal(getTitleForRank(2, 4).badge, '👑');
+  assert.equal(getTitleForRank(3, 4).title, 'JUST WINNER');
+  assert.equal(getTitleForRank(3, 4).badge, '🥈');
+  assert.equal(getTitleForRank(4, 4).title, 'BEST OF LUCK BUDDY, NEXT TIME');
+  assert.equal(getTitleForRank(4, 4).badge, '💪');
+
+  // 2-player match: 1st = CONQUERER, 2nd (Last) = BEST OF LUCK BUDDY, NEXT TIME
+  assert.equal(getTitleForRank(1, 2).title, 'CONQUERER');
+  assert.equal(getTitleForRank(2, 2).title, 'BEST OF LUCK BUDDY, NEXT TIME');
+
+  // Verify token finish triggers onGameOver
+  const bus = new GameEventBus();
+  const engine = new LudoEngine(bus);
+  let podiumRes = null;
+  bus.on('onGameOver', ({ podium }) => {
+    podiumRes = podium;
+  });
+
+  engine.initMatch([
+    { name: 'Winner', type: 'human' },
+    { name: 'Runner', type: 'human' },
+  ]);
+
+  const p0 = engine.state.players[0];
+  p0.tokens[0].progress = 56;
+  p0.tokens[1].progress = 56;
+  p0.tokens[2].progress = 56;
+  p0.tokens[3].progress = 54;
+
+  const r = engine.rollDice(2);
+  const m = engine.moveToken(r.validMoves[0].tokenId);
+  assert.equal(m.gameOver, true);
+  assert.equal(podiumRes.length, 2);
+  assert.equal(podiumRes[0].name, 'Winner');
+  assert.equal(podiumRes[0].title, 'CONQUERER');
+  assert.equal(podiumRes[1].name, 'Runner');
+  assert.equal(podiumRes[1].title, 'BEST OF LUCK BUDDY, NEXT TIME');
+
+  // Verify home finish coordinates exist
+  const finishCoord = getTokenBoardCoord('red', 56, 0);
+  assert.ok(finishCoord && typeof finishCoord.col === 'number');
+});
