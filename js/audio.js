@@ -90,6 +90,41 @@ export class SoundManager {
     this._tone(470, 0.06, 'sine', 0.43, 0.11, 285);
   }
 
+  // 6 rolled — meme moment: "Abhi maza aayega na bhidu!"
+  playSixMeme() {
+    if (this.muted) return;
+
+    // Playful ta-da fanfare
+    const notes = [392, 523.25, 659.25, 783.99];
+    notes.forEach((f, i) => {
+      this._tone(f, 0.1, 'square', i * 0.085, 0.085);
+      this._tone(f / 2, 0.1, 'triangle', i * 0.085, 0.05);
+    });
+    this._tone(1046.5, 0.26, 'square', 0.36, 0.1);
+    this._noiseBurst(0.36, 0.12, 5200, 0.9, 0.055);
+
+    // Speak the meme line with a Hindi voice when the device supports it
+    try {
+      if (!('speechSynthesis' in window)) return;
+      const utter = new SpeechSynthesisUtterance('Abhi maza aayega na bhidu!');
+      utter.lang = 'hi-IN';
+      utter.rate = 1.05;
+      utter.pitch = 0.85;
+      utter.volume = 0.95;
+      const voices = window.speechSynthesis.getVoices?.() || [];
+      const hindi =
+        voices.find((v) => /hi[-_]?IN/i.test(v.lang)) || voices.find((v) => /^hi/i.test(v.lang));
+      if (hindi) {
+        utter.voice = hindi;
+        utter.text = 'अभी मज़ा आएगा ना भिडू!';
+      }
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // TTS unavailable — fanfare still plays
+    }
+  }
+
   // Soft cute "boing / tap" as the baby token hops
   playHop(stepIdx = 0) {
     const base = 440 + Math.min(stepIdx, 5) * 26;

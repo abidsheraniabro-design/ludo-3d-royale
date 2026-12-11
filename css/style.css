@@ -245,6 +245,7 @@ body::before {
 }
 
 .board-frame {
+  position: relative;
   padding: 3px;
   border-radius: 10px;
   background: linear-gradient(135deg, #f6c324, #b8860b);
@@ -260,56 +261,59 @@ body::before {
   touch-action: manipulation;
 }
 
-/* Per-Player Dice Box beside each home corner (Ludo King style) */
-.pbox-dice {
-  width: 34px;
-  height: 34px;
-  flex-shrink: 0;
-  border: 2px solid rgba(148, 163, 184, 0.8);
-  border-radius: 9px;
+/* Dice box attached to each player's home corner on the board */
+.home-dice {
+  position: absolute;
+  width: 6.4%;
+  aspect-ratio: 1 / 1;
+  padding: 10%;
+  border: 2px solid rgba(148, 163, 184, 0.9);
+  border-radius: 22%;
   background: linear-gradient(145deg, #ffffff 0%, #dbe3ee 100%);
-  padding: 4px;
   cursor: pointer;
-  opacity: 0.5;
-  box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.42);
+  opacity: 0.55;
+  z-index: 6;
+  box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.45);
   transition: transform 0.12s, border-color 0.2s, box-shadow 0.2s, opacity 0.2s;
 }
-.player-box.color-red .pbox-dice { border-color: rgba(239, 83, 80, 0.85); }
-.player-box.color-green .pbox-dice { border-color: rgba(67, 160, 71, 0.85); }
-.player-box.color-blue .pbox-dice { border-color: rgba(41, 121, 255, 0.85); }
-.player-box.color-yellow .pbox-dice { border-color: rgba(255, 207, 51, 0.85); }
-.pbox-dice:disabled { cursor: default; }
-.pbox-dice.can-roll {
+.home-dice-red { top: 2px; left: 2px; border-color: rgba(239, 83, 80, 0.9); }
+.home-dice-green { top: 2px; right: 2px; border-color: rgba(67, 160, 71, 0.9); }
+.home-dice-blue { bottom: 2px; left: 2px; border-color: rgba(41, 121, 255, 0.9); }
+.home-dice-yellow { bottom: 2px; right: 2px; border-color: rgba(255, 207, 51, 0.9); }
+.home-dice:disabled { cursor: default; pointer-events: none; }
+.home-dice.hidden { display: none; }
+.home-dice.can-roll {
   opacity: 1;
   border-color: #ffcf33;
   animation: dicePulse 0.85s ease-in-out infinite alternate;
-  box-shadow: 0 0 14px rgba(255, 207, 51, 0.9), inset 0 -2px 4px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 0 12px rgba(255, 207, 51, 0.95), inset 0 -2px 4px rgba(0, 0, 0, 0.18);
 }
-.pbox-dice:active:not(:disabled) { transform: scale(0.9); }
-.pbox-dice.rolling { animation: diceShake 0.13s linear infinite; opacity: 1; }
+.home-dice:active:not(:disabled) { transform: scale(0.9); }
+.home-dice.rolling { animation: diceShake 0.13s linear infinite; opacity: 1; }
 
-.pbox-dice .dice-face-grid {
+/* Bigger invisible touch area for the small corner dice */
+.home-dice::after { content: ''; position: absolute; inset: -9px; }
+
+.home-dice .dice-face-grid {
   width: 100%;
   height: 100%;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
-  gap: 1px;
+  gap: 4%;
 }
-.pbox-dice .dice-pip {
-  width: 5px;
-  height: 5px;
+.home-dice .dice-pip {
+  width: 62%;
+  height: 62%;
   border-radius: 50%;
   align-self: center;
   justify-self: center;
   background: transparent;
 }
-.pbox-dice .dice-pip.on {
-  background: #111827;
-}
-.pbox-dice .dice-pip.on.pip-one {
-  width: 7px;
-  height: 7px;
+.home-dice .dice-pip.on { background: #111827; }
+.home-dice .dice-pip.on.pip-one {
+  width: 82%;
+  height: 82%;
   background: #c62828;
 }
 

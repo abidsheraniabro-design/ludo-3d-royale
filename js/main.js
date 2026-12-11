@@ -188,6 +188,10 @@ class LudoGameApp {
     if (gen !== this.matchGeneration) return;
 
     this.ui.setTurnStatus(`${label} rolled ${rollResult.value}!`);
+    if (rollResult.value === 6) {
+      this.audio.playSixMeme();
+      this.ui.showToast('😎 Abhi maza aayega na bhidu!', 'win', 1800);
+    }
     await sleep(120);
     if (gen !== this.matchGeneration) return;
 

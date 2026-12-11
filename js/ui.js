@@ -305,6 +305,7 @@ export class UIController {
 
     for (const [color, dice] of this.playerDice.entries()) {
       const player = state.players.find((p) => p.color === color);
+      dice.btn.classList.toggle('hidden', !player);
       const isActive =
         !!player && player.index === state.currentTurnIndex && state.phase !== 'GAME_OVER';
       const canRoll = isActive && state.phase === 'WAIT_ROLL' && player.type === 'human';
