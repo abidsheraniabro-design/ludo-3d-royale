@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ludo-royale-2d-v10';
+const CACHE_NAME = 'ludo-royale-2d-v11';
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const ASSETS = [
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
+  './assets/dice-roll.mp3',
 ];
 
 self.addEventListener('install', (event) => {

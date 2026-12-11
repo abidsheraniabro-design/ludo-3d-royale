@@ -4,6 +4,7 @@ export class SoundManager {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.diceAudio = null;
   }
 
   _ensureContext() {
@@ -21,10 +22,11 @@ export class SoundManager {
 
   setMuted(muted) {
     this.muted = Boolean(muted);
+    if (this.muted && this.diceAudio) this.diceAudio.pause();
   }
 
   toggleMute() {
-    this.muted = !this.muted;
+    this.setMuted(!this.muted);
     return this.muted;
   }
 
@@ -79,8 +81,33 @@ export class SoundManager {
     this._tone(720, 0.045, 'triangle', 0, 0.08, 520);
   }
 
-  // Ludo King-style wooden dice roll: cup shake, rapid clacks, final settle
+  // Dice roll sample (Ludo King style) with a synthesized fallback
   playDiceRoll() {
+    if (this.muted) return;
+    if (this._playDiceSample()) return;
+    this._playDiceRollSynth();
+  }
+
+  _playDiceSample() {
+    try {
+      if (!this.diceAudio) {
+        this.diceAudio = new window.Audio('./assets/dice-roll.mp3');
+        this.diceAudio.preload = 'auto';
+        this.diceAudio.volume = 0.72;
+      }
+      this.diceAudio.currentTime = 0;
+      const playback = this.diceAudio.play();
+      if (playback && playback.catch) {
+        playback.catch(() => this._playDiceRollSynth());
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // Fallback wooden dice roll: cup shake, rapid clacks, final settle
+  _playDiceRollSynth() {
     const ctx = this._ensureContext();
     if (!ctx) return;
 
