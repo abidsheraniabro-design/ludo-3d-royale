@@ -79,15 +79,39 @@ export class SoundManager {
     this._tone(720, 0.045, 'triangle', 0, 0.08, 520);
   }
 
-  // Realistic dice shaking & rolling rattle
+  // Ludo King-style wooden dice roll: cup shake, rapid clacks, final settle
   playDiceRoll() {
-    const rattleOffsets = [0, 0.048, 0.095, 0.145, 0.198, 0.255, 0.315, 0.38];
-    rattleOffsets.forEach((off, i) => {
-      const pitch = 1350 + ((i * 290) % 950);
-      this._noiseBurst(off, 0.026, pitch, 1.8, 0.13 - i * 0.008);
-      this._tone(310 + (i % 3) * 55, 0.028, 'triangle', off, 0.045, 190);
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+
+    // Cup / hand shake air (soft filtered noise bed)
+    this._noiseBurst(0.005, 0.24, 1050, 0.75, 0.04);
+    this._noiseBurst(0.18, 0.2, 1350, 0.8, 0.034);
+
+    // Rapid wooden clacks with slight pitch and timing variation
+    const clacks = [
+      [0.0, 3150, 0.105],
+      [0.046, 2550, 0.125],
+      [0.084, 3950, 0.098],
+      [0.129, 2980, 0.118],
+      [0.168, 4320, 0.086],
+      [0.212, 2720, 0.108],
+      [0.252, 3680, 0.094],
+      [0.297, 2380, 0.102],
+      [0.339, 4080, 0.08],
+      [0.386, 2880, 0.09],
+      [0.431, 3450, 0.072],
+    ];
+    clacks.forEach(([off, pitch, vol], i) => {
+      this._noiseBurst(off, 0.022 + (i % 2) * 0.004, pitch, 2.6, vol);
+      this._tone(315 - i * 9 + (i % 3) * 24, 0.028, 'triangle', off, 0.036, 150);
     });
-    this._tone(470, 0.06, 'sine', 0.43, 0.11, 285);
+
+    // Dice settling on the board: two soft wooden bounces
+    this._noiseBurst(0.49, 0.048, 1550, 1.5, 0.105);
+    this._tone(205, 0.075, 'triangle', 0.49, 0.095, 125);
+    this._noiseBurst(0.552, 0.03, 2250, 1.8, 0.052);
+    this._tone(168, 0.045, 'triangle', 0.552, 0.055, 118);
   }
 
   // 6 rolled — meme moment: "Abhi maza aayega na bhidu!"
