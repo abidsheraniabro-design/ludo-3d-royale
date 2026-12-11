@@ -138,8 +138,8 @@ body::before {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 9px;
+  gap: 5px;
+  padding: 5px 7px;
   border-radius: 12px;
   background: linear-gradient(180deg, #0b2e72 0%, #061b47 100%);
   border: 2px solid rgba(230, 180, 34, 0.45);
@@ -197,20 +197,6 @@ body::before {
   color: #cbd5e1;
   margin-bottom: 3px;
 }
-.pbox-timer-track {
-  height: 4px;
-  width: 100%;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.15);
-  overflow: hidden;
-}
-.pbox-timer-fill {
-  height: 100%;
-  width: 0%;
-  background: linear-gradient(90deg, #38bdf8, #fde047);
-  transition: width 0.25s linear;
-}
-.pbox-timer-fill.urgent { background: linear-gradient(90deg, #f97316, #ef4444); }
 
 /* Reaction Slot over Each Player Box (👶😭 shake+fade, 😎 hidden 25s timer) */
 .pbox-reaction-slot {
@@ -274,112 +260,56 @@ body::before {
   touch-action: manipulation;
 }
 
-/* Bottom Center Dice Area with Yellow Turn Arrow */
-.bottom-dice-zone {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+/* Per-Player Dice Box beside each home corner (Ludo King style) */
+.pbox-dice {
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
-  padding-bottom: 2px;
-}
-
-.center-dice-tray {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 14px;
-  border-radius: 16px;
-  background: linear-gradient(180deg, #0d3a8a 0%, #071e4c 100%);
-  border: 2.5px solid #ffcf33;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-.center-dice-tray.can-roll {
-  box-shadow: 0 0 22px rgba(255, 207, 51, 0.65);
-}
-
-.yellow-turn-arrow {
-  font-size: 20px;
-  color: #ffcf33;
-  text-shadow: 0 0 10px rgba(255, 207, 51, 0.9);
-  opacity: 0.35;
-}
-.center-dice-tray.can-roll .yellow-turn-arrow.arrow-left {
-  opacity: 1;
-  animation: arrowRightPulse 0.6s ease-in-out infinite alternate;
-}
-.center-dice-tray.can-roll .yellow-turn-arrow.arrow-right {
-  opacity: 1;
-  animation: arrowLeftPulse 0.6s ease-in-out infinite alternate;
-}
-
-.center-dice-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 58px;
-}
-.center-dice-owner {
-  font-size: 13px;
-  font-weight: 900;
-  line-height: 1.1;
-  max-width: 82px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.center-dice-hint {
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 0.8px;
-  color: #cbd5e1;
-}
-
-.center-dice-btn {
-  width: 52px;
-  height: 52px;
-  border: 2px solid #94a3b8;
-  border-radius: 12px;
+  border: 2px solid rgba(148, 163, 184, 0.8);
+  border-radius: 9px;
   background: linear-gradient(145deg, #ffffff 0%, #dbe3ee 100%);
-  padding: 6px;
+  padding: 4px;
   cursor: pointer;
-  display: block;
-  box-shadow: inset 0 -2px 5px rgba(0, 0, 0, 0.18), 0 3px 10px rgba(0, 0, 0, 0.45);
-  transition: transform 0.12s;
+  opacity: 0.5;
+  box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.42);
+  transition: transform 0.12s, border-color 0.2s, box-shadow 0.2s, opacity 0.2s;
 }
-.center-dice-btn:disabled {
-  cursor: default;
-  opacity: 0.82;
-}
-.center-dice-tray.can-roll .center-dice-btn {
+.player-box.color-red .pbox-dice { border-color: rgba(239, 83, 80, 0.85); }
+.player-box.color-green .pbox-dice { border-color: rgba(67, 160, 71, 0.85); }
+.player-box.color-blue .pbox-dice { border-color: rgba(41, 121, 255, 0.85); }
+.player-box.color-yellow .pbox-dice { border-color: rgba(255, 207, 51, 0.85); }
+.pbox-dice:disabled { cursor: default; }
+.pbox-dice.can-roll {
+  opacity: 1;
   border-color: #ffcf33;
   animation: dicePulse 0.85s ease-in-out infinite alternate;
+  box-shadow: 0 0 14px rgba(255, 207, 51, 0.9), inset 0 -2px 4px rgba(0, 0, 0, 0.18);
 }
-.center-dice-btn:active:not(:disabled) { transform: scale(0.92); }
-.center-dice-btn.rolling { animation: diceShake 0.13s linear infinite; }
+.pbox-dice:active:not(:disabled) { transform: scale(0.9); }
+.pbox-dice.rolling { animation: diceShake 0.13s linear infinite; opacity: 1; }
 
-.dice-face-grid {
+.pbox-dice .dice-face-grid {
   width: 100%;
   height: 100%;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
-  gap: 2px;
+  gap: 1px;
 }
-.dice-pip {
-  width: 9px;
-  height: 9px;
+.pbox-dice .dice-pip {
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   align-self: center;
   justify-self: center;
   background: transparent;
 }
-.dice-pip.on {
+.pbox-dice .dice-pip.on {
   background: #111827;
 }
-.dice-pip.on.pip-one {
-  width: 13px;
-  height: 13px;
+.pbox-dice .dice-pip.on.pip-one {
+  width: 7px;
+  height: 7px;
   background: #c62828;
 }
 

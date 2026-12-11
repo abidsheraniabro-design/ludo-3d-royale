@@ -537,8 +537,8 @@ export class Board2D {
         ctx.stroke();
       }
 
-      // Draw Cute Chubby Baby Token!
-      this._drawCuteBabyToken(ctx, item.x, drawY, radius, COLOR_META[item.tok.color]);
+      // Draw this player's own token design
+      this._drawToken(ctx, item.x, drawY, radius, COLOR_META[item.tok.color]);
 
       // Empty Name Rule: ONLY render floating name label if tokenLabel is non-empty!
       if (item.player.tokenLabel) {
@@ -556,90 +556,57 @@ export class Board2D {
   }
 
   /**
-   * Cute, chubby baby-faced avatar token with big sparkling eyes, rosy cheeks, and colored baby hood.
+   * Same classic pin/pawn token for every player — only the color differs.
    */
-  _drawCuteBabyToken(ctx, x, y, r, meta) {
-    ctx.save();
+  _drawToken(ctx, x, y, r, meta) {
+    const grad = this._tokenGradient(ctx, x, y, r, meta);
+    const outline = Math.max(1.3, r * 0.1);
 
-    // 1. Colored chubby baby hoodie / ears
     ctx.beginPath();
-    ctx.arc(x - r * 0.72, y - r * 0.38, r * 0.32, 0, Math.PI * 2);
-    ctx.arc(x + r * 0.72, y - r * 0.38, r * 0.32, 0, Math.PI * 2);
-    ctx.fillStyle = meta.hex;
+    ctx.ellipse(x, y + r * 0.74, r * 0.6, r * 0.22, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
     ctx.fill();
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
 
-    // Outer colored chubby circle hood
+    // Tapered pawn body
     ctx.beginPath();
-    ctx.arc(x, y, r * 0.98, 0, Math.PI * 2);
-    const hoodGrad = ctx.createRadialGradient(x - r * 0.25, y - r * 0.3, r * 0.1, x, y, r);
-    hoodGrad.addColorStop(0, meta.lightHex);
-    hoodGrad.addColorStop(1, meta.hex);
-    ctx.fillStyle = hoodGrad;
+    ctx.moveTo(x - r * 0.54, y + r * 0.64);
+    ctx.quadraticCurveTo(x - r * 0.5, y - r * 0.02, x - r * 0.3, y - r * 0.3);
+    ctx.lineTo(x + r * 0.3, y - r * 0.3);
+    ctx.quadraticCurveTo(x + r * 0.5, y - r * 0.02, x + r * 0.54, y + r * 0.64);
+    ctx.closePath();
+    ctx.fillStyle = grad;
     ctx.fill();
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = outline;
     ctx.stroke();
 
-    // 2. Chubby baby face (warm soft peach)
+    // Neck ring highlight
     ctx.beginPath();
-    ctx.ellipse(x, y + r * 0.08, r * 0.74, r * 0.68, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffe2c6';
-    ctx.fill();
-    ctx.strokeStyle = meta.darkHex;
-    ctx.lineWidth = 0.9;
-    ctx.stroke();
-
-    // 3. Cute little baby hair curl on forehead
-    ctx.beginPath();
-    ctx.arc(x, y - r * 0.44, r * 0.22, Math.PI * 0.1, Math.PI * 1.15);
-    ctx.strokeStyle = '#6d4c41';
-    ctx.lineWidth = Math.max(1.4, r * 0.14);
-    ctx.lineCap = 'round';
-    ctx.stroke();
-
-    // 4. Rosy chubby cheeks
-    ctx.fillStyle = 'rgba(255, 110, 140, 0.55)';
-    ctx.beginPath();
-    ctx.ellipse(x - r * 0.42, y + r * 0.22, r * 0.16, r * 0.10, 0, 0, Math.PI * 2);
-    ctx.ellipse(x + r * 0.42, y + r * 0.22, r * 0.16, r * 0.10, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + r * 0.02, r * 0.32, r * 0.11, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
     ctx.fill();
 
-    // 5. Big adorable sparkling eyes
-    const eyeOffsets = [-r * 0.27, r * 0.27];
-    const eyeY = y + r * 0.03;
-    const eyeR = r * 0.20;
-    for (const ex of eyeOffsets) {
-      // Dark iris
-      ctx.beginPath();
-      ctx.arc(x + ex, eyeY, eyeR, 0, Math.PI * 2);
-      ctx.fillStyle = '#111827';
-      ctx.fill();
-
-      // Big white catchlight
-      ctx.beginPath();
-      ctx.arc(x + ex - eyeR * 0.28, eyeY - eyeR * 0.3, eyeR * 0.38, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-
-      // Tiny second sparkle dot
-      ctx.beginPath();
-      ctx.arc(x + ex + eyeR * 0.3, eyeY + eyeR * 0.28, eyeR * 0.16, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-    }
-
-    // 6. Sweet tiny baby smile
+    // Glossy head
     ctx.beginPath();
-    ctx.arc(x, y + r * 0.27, r * 0.18, 0.15 * Math.PI, 0.85 * Math.PI);
-    ctx.strokeStyle = '#7f1d1d';
-    ctx.lineWidth = Math.max(1.2, r * 0.11);
-    ctx.lineCap = 'round';
+    ctx.arc(x, y - r * 0.45, r * 0.42, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = outline;
     ctx.stroke();
 
-    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(x - r * 0.13, y - r * 0.57, r * 0.12, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.fill();
+  }
+
+  _tokenGradient(ctx, x, y, r, meta) {
+    const grad = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+    grad.addColorStop(0, meta.lightHex);
+    grad.addColorStop(0.55, meta.hex);
+    grad.addColorStop(1, meta.darkHex);
+    return grad;
   }
 
   _drawTokenNameTag(ctx, x, y, name, meta) {

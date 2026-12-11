@@ -172,7 +172,6 @@ export const TOKEN_STYLES = [
 ];
 
 export const GLASSES_DURATION_MS = 25000;
-export const TURN_DURATION_SEC = 25;
 
 export const RANK_TITLES = {
   1: {

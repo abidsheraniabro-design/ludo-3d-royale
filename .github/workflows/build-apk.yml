@@ -56,7 +56,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.2.0
-          name: "Ludo Royale v1.2.0 (Cute Baby Edition — Abid Sherani)"
-          body: "Full-screen portrait 2D Ludo with Cute Baby tokens, 96%-width 1:1 board, bottom-center dice, modified 6 rule (1-5 on 3rd roll), hidden 25s 😎 timer, baby cry + applause cheering. Developed by Abid Sherani (Tipul)."
+          name: "☕ Sangat Ludo v1.2.0 — Abid Sherani"
+          body: "☕ Sangat Ludo — full-screen portrait Ludo with classic pin tokens, one dice box per player at each home corner, no turn timer, modified 6 rule (1-5 on 3rd roll), hidden 25s 😎 timer, baby cry + applause cheering. Developed by Abid Sherani (Tipul)."
           files: Ludo-Royale-Abid-Sherani.apk
           make_latest: true

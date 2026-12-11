@@ -2,7 +2,6 @@ import {
   COLOR_META,
   GLASSES_DURATION_MS,
   SEATS_BY_COUNT,
-  TURN_DURATION_SEC,
 } from './constants.js';
 
 const PIP_MAP = {
@@ -35,17 +34,23 @@ export class UIController {
     this.playerRowsContainer = document.getElementById('setup-player-rows');
     this.startMatchBtn = document.getElementById('start-match-btn');
 
-    // Game Screen & 4 Corner Player Boxes + Bottom Center Dice Area
+    // Game Screen & 4 Corner Player Boxes (each with its own dice)
     this.gameLayer = document.getElementById('game-layer');
     this.playerBoxes = new Map();
     for (const color of ['red', 'green', 'blue', 'yellow']) {
       this.playerBoxes.set(color, document.getElementById(`player-box-${color}`));
     }
 
-    this.centerDiceTray = document.getElementById('center-dice-tray');
-    this.centerDiceBtn = document.getElementById('center-dice-btn');
-    this.centerDiceFace = document.getElementById('center-dice-face');
-    this.centerDiceOwner = document.getElementById('center-dice-owner');
+    // Per-Player Dice Boxes (one beside each home corner)
+    this.playerDice = new Map();
+    for (const color of ['red', 'green', 'blue', 'yellow']) {
+      const btn = document.getElementById(`dice-${color}`);
+      this.playerDice.set(color, {
+        btn,
+        face: btn ? btn.querySelector('.dice-face-grid') : null,
+      });
+    }
+    this.diceValues = new Map();
     this.statusBarText = document.getElementById('status-bar-text');
     this.toastBanner = document.getElementById('toast-banner');
 
@@ -126,7 +131,13 @@ export class UIController {
       this.handlers.onStartMatch(finalConfigs, { mode: this.selectedMode });
     });
 
-    this.centerDiceBtn.addEventListener('click', () => this.handlers.onRollClick());
+    for (const [color, dice] of this.playerDice.entries()) {
+      this.diceValues.set(color, 1);
+      if (dice.face) dice.face.innerHTML = renderDicePipsHTML(1);
+      dice.btn.addEventListener('click', () => {
+        if (!dice.btn.disabled) this.handlers.onDiceClick(color);
+      });
+    }
 
     this.hintBtn.addEventListener('click', () => this.handlers.onToggleHint());
     this.muteBtn.addEventListener('click', () => this.handlers.onToggleMute());
@@ -290,52 +301,47 @@ export class UIController {
       box.querySelector('.pbox-name').textContent = boxTitle;
       box.querySelector('.pbox-sub').textContent =
         `${player.type === 'ai' ? 'BOT' : 'YOU'} · 🏠${homeCount}/${totalTokens}`;
-
-      if (!isTurn) {
-        const fill = box.querySelector('.pbox-timer-fill');
-        if (fill) fill.style.width = '0%';
-      }
     }
 
-    const current = state.players[state.currentTurnIndex];
-    if (current) {
-      const meta = COLOR_META[current.color];
-      const canRoll = state.phase === 'WAIT_ROLL' && current.type === 'human';
-      this.centerDiceTray.style.borderColor = meta.lightHex;
-      this.centerDiceOwner.textContent = current.tokenLabel || meta.name;
-      this.centerDiceOwner.style.color = meta.lightHex;
-      this.centerDiceTray.classList.toggle('can-roll', canRoll);
-      this.centerDiceBtn.disabled = !canRoll;
+    for (const [color, dice] of this.playerDice.entries()) {
+      const player = state.players.find((p) => p.color === color);
+      const isActive =
+        !!player && player.index === state.currentTurnIndex && state.phase !== 'GAME_OVER';
+      const canRoll = isActive && state.phase === 'WAIT_ROLL' && player.type === 'human';
+      dice.btn.disabled = !canRoll;
+      dice.btn.classList.toggle('can-roll', canRoll);
     }
   }
 
-  setCenterDiceValue(value) {
-    this.centerDiceFace.innerHTML = renderDicePipsHTML(value);
+  resetDiceValues(value = 1) {
+    for (const [color, dice] of this.playerDice.entries()) {
+      this.diceValues.set(color, value);
+      if (dice.face) dice.face.innerHTML = renderDicePipsHTML(value);
+    }
   }
 
-  async animateCenterDiceRoll(finalValue) {
-    this.centerDiceBtn.classList.add('rolling');
+  setPlayerDiceValue(color, value) {
+    const dice = this.playerDice.get(color);
+    if (!dice || !dice.face) return;
+    this.diceValues.set(color, value);
+    dice.face.innerHTML = renderDicePipsHTML(value);
+  }
+
+  async animatePlayerDiceRoll(color, finalValue) {
+    const dice = this.playerDice.get(color);
+    if (!dice || !dice.face) return;
     const frames = [1, 4, 2, 6, 3, 5, 2, 4, finalValue];
+    dice.btn.classList.add('rolling');
     for (let i = 0; i < frames.length; i++) {
-      this.centerDiceFace.innerHTML = renderDicePipsHTML(frames[i]);
+      dice.face.innerHTML = renderDicePipsHTML(frames[i]);
       await new Promise((r) => setTimeout(r, 46));
     }
-    this.centerDiceBtn.classList.remove('rolling');
-    this.centerDiceFace.innerHTML = renderDicePipsHTML(finalValue);
+    dice.btn.classList.remove('rolling');
+    this.setPlayerDiceValue(color, finalValue);
   }
 
   setTurnStatus(text) {
     this.statusBarText.textContent = text;
-  }
-
-  updateTurnTimer(activeColor, secondsLeft, totalSeconds = TURN_DURATION_SEC) {
-    const box = this.playerBoxes.get(activeColor);
-    if (!box) return;
-    const fill = box.querySelector('.pbox-timer-fill');
-    if (!fill) return;
-    const pct = Math.max(0, Math.min(100, (secondsLeft / totalSeconds) * 100));
-    fill.style.width = `${pct}%`;
-    fill.classList.toggle('urgent', secondsLeft <= 6);
   }
 
   /**

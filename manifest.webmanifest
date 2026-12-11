@@ -1,7 +1,7 @@
 {
-  "name": "3D Ludo Royale — Abid Sherani",
-  "short_name": "3D Ludo",
-  "description": "Full 3D Ludo King-style board game by Abid Sherani (Tipul) with AI bots, token name labels, emoji reactions, and podium rewards.",
+  "name": "Sangat Ludo — Abid Sherani",
+  "short_name": "Sangat Ludo",
+  "description": "Sangat Ludo — a Ludo King-style board game by Abid Sherani (Tipul) with AI bots, token name labels, emoji reactions, and podium rewards. ☕",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0b1424",
