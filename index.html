@@ -7,97 +7,109 @@
   <meta name="author" content="Abid Sherani from Tipul" />
   <title>☕ Sangat Ludo — Abid Sherani</title>
   <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
   <div id="app">
     <!-- Full-Screen Edge-to-Edge Mobile Portrait Game Layer -->
     <div id="game-layer" class="game-layer hidden">
-      <!-- Top Bar -->
-      <header class="top-bar">
-        <div class="brand-pill">☕ SANGAT LUDO</div>
-        <div id="status-bar-text" class="status-bar-text">Tap Dice to Roll!</div>
-        <div class="top-actions">
-          <button id="btn-hint" class="icon-btn" title="Move Hint">💡</button>
-          <button id="btn-mute" class="icon-btn" title="Mute / Unmute">🔊</button>
-          <button id="btn-pause" class="icon-btn" title="Pause">⏸️</button>
-          <button id="btn-restart" class="icon-btn danger" title="Restart">🔄</button>
-        </div>
-      </header>
-
-      <!-- Toast Banner -->
       <div id="toast-banner" class="toast-banner"></div>
 
       <!-- Main Portrait Play Arena -->
       <main class="play-arena">
-        <!-- Top Corner Player Boxes: Red (Top-Left) & Green (Top-Right) -->
-        <div class="corner-row corner-row-top">
-          <div id="player-box-red" class="player-box color-red">
-            <div class="pbox-reaction-slot"></div>
-            <div class="pbox-avatar">👶</div>
-            <div class="pbox-meta">
-              <div class="pbox-name">Red</div>
-              <div class="pbox-sub">YOU · 🏠0/4</div>
+        <div class="arena-center">
+          <!-- Top Corner Player Plates: Red (Top-Left) & Green (Top-Right) -->
+          <div class="corner-row corner-row-top">
+            <div class="corner-group corner-group-left">
+              <div id="player-box-red" class="player-box color-red">
+                <div class="pbox-reaction-slot"></div>
+                <div class="pbox-token"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c-3.9 0-7 3.1-7 7 0 5.2 7 12 7 12s7-6.8 7-12c0-3.9-3.1-7-7-7z"/><circle cx="12" cy="9.4" r="2.7" fill="#fff"/></svg></div>
+                <div class="pbox-name-box">
+                  <div class="pbox-name">Red</div>
+                  <div class="pbox-sub">YOU · 🏠0/4</div>
+                </div>
+              </div>
+              <button id="dice-red" class="home-dice home-dice-red" data-color="red" type="button" aria-label="Roll dice for Red">
+                <div class="dice-face-grid"></div>
+              </button>
+            </div>
+
+            <div class="corner-group corner-group-right">
+              <button id="dice-green" class="home-dice home-dice-green" data-color="green" type="button" aria-label="Roll dice for Green">
+                <div class="dice-face-grid"></div>
+              </button>
+              <div id="player-box-green" class="player-box color-green plate-right">
+                <div class="pbox-reaction-slot"></div>
+                <div class="pbox-token"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c-3.9 0-7 3.1-7 7 0 5.2 7 12 7 12s7-6.8 7-12c0-3.9-3.1-7-7-7z"/><circle cx="12" cy="9.4" r="2.7" fill="#fff"/></svg></div>
+                <div class="pbox-name-box">
+                  <div class="pbox-name">Green</div>
+                  <div class="pbox-sub">BOT · 🏠0/4</div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div id="player-box-green" class="player-box color-green">
-            <div class="pbox-reaction-slot"></div>
-            <div class="pbox-meta align-right">
-              <div class="pbox-name">Green</div>
-              <div class="pbox-sub">BOT · 🏠0/4</div>
+          <!-- Center 1:1 Square Board -->
+          <div class="board-stage">
+            <div class="board-frame">
+              <canvas id="board-2d-canvas"></canvas>
             </div>
-            <div class="pbox-avatar">👶</div>
+          </div>
+
+          <!-- Bottom Corner Player Plates: Blue (Bottom-Left) & Yellow (Bottom-Right) -->
+          <div class="corner-row corner-row-bottom">
+            <div class="corner-group corner-group-left">
+              <div id="player-box-blue" class="player-box color-blue">
+                <div class="pbox-reaction-slot"></div>
+                <div class="pbox-token"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c-3.9 0-7 3.1-7 7 0 5.2 7 12 7 12s7-6.8 7-12c0-3.9-3.1-7-7-7z"/><circle cx="12" cy="9.4" r="2.7" fill="#fff"/></svg></div>
+                <div class="pbox-name-box">
+                  <div class="pbox-name">Blue</div>
+                  <div class="pbox-sub">YOU · 🏠0/4</div>
+                </div>
+              </div>
+              <button id="dice-blue" class="home-dice home-dice-blue" data-color="blue" type="button" aria-label="Roll dice for Blue">
+                <div class="dice-face-grid"></div>
+              </button>
+            </div>
+
+            <div class="corner-group corner-group-right">
+              <button id="dice-yellow" class="home-dice home-dice-yellow" data-color="yellow" type="button" aria-label="Roll dice for Yellow">
+                <div class="dice-face-grid"></div>
+              </button>
+              <div id="player-box-yellow" class="player-box color-yellow plate-right">
+                <div class="pbox-reaction-slot"></div>
+                <div class="pbox-token"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c-3.9 0-7 3.1-7 7 0 5.2 7 12 7 12s7-6.8 7-12c0-3.9-3.1-7-7-7z"/><circle cx="12" cy="9.4" r="2.7" fill="#fff"/></svg></div>
+                <div class="pbox-name-box">
+                  <div class="pbox-name">Yellow</div>
+                  <div class="pbox-sub">BOT · 🏠0/4</div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- Center 1:1 Square Board (96% screen width, 1036/1080 scaler) -->
-        <div class="board-stage">
-          <div class="board-frame">
-            <canvas id="board-2d-canvas"></canvas>
-            <button id="dice-red" class="home-dice home-dice-red" data-color="red" type="button" aria-label="Roll dice for Red">
-              <div class="dice-face-grid"></div>
-            </button>
-            <button id="dice-green" class="home-dice home-dice-green" data-color="green" type="button" aria-label="Roll dice for Green">
-              <div class="dice-face-grid"></div>
-            </button>
-            <button id="dice-blue" class="home-dice home-dice-blue" data-color="blue" type="button" aria-label="Roll dice for Blue">
-              <div class="dice-face-grid"></div>
-            </button>
-            <button id="dice-yellow" class="home-dice home-dice-yellow" data-color="yellow" type="button" aria-label="Roll dice for Yellow">
-              <div class="dice-face-grid"></div>
-            </button>
-          </div>
+        <!-- Bottom Tools: Menu, Status, Sangat Logo -->
+        <div class="bottom-tools">
+          <button id="btn-menu" class="tool-btn" type="button" aria-label="Game menu">☰</button>
+          <div id="status-bar-text" class="status-bar-text">Tap Dice to Roll!</div>
+          <img src="./icon-192.png" class="corner-logo" alt="Sangat Ludo" />
         </div>
 
-        <!-- Bottom Corner Player Boxes: Blue (Bottom-Left) & Yellow (Bottom-Right) -->
-        <div class="corner-row corner-row-bottom">
-          <div id="player-box-blue" class="player-box color-blue">
-            <div class="pbox-reaction-slot"></div>
-            <div class="pbox-avatar">👶</div>
-            <div class="pbox-meta">
-              <div class="pbox-name">Blue</div>
-              <div class="pbox-sub">YOU · 🏠0/4</div>
-            </div>
-          </div>
-
-          <div id="player-box-yellow" class="player-box color-yellow">
-            <div class="pbox-reaction-slot"></div>
-            <div class="pbox-meta align-right">
-              <div class="pbox-name">Yellow</div>
-              <div class="pbox-sub">BOT · 🏠0/4</div>
-            </div>
-            <div class="pbox-avatar">👶</div>
-          </div>
+        <!-- Menu popover -->
+        <div id="game-menu" class="game-menu hidden">
+          <button id="btn-hint" class="menu-item" type="button"><span class="menu-icon">💡</span><span>Move Hint</span></button>
+          <button id="btn-mute" class="menu-item" type="button"><span class="menu-icon">🔊</span><span>Sound</span></button>
+          <button id="btn-pause" class="menu-item" type="button"><span class="menu-icon">⏸️</span><span>Pause</span></button>
+          <button id="btn-restart" class="menu-item danger" type="button"><span class="menu-icon">🔄</span><span>Restart</span></button>
         </div>
-
       </main>
     </div>
 
     <!-- Opening Splash Screen -->
     <div id="splash-screen" class="splash-screen" role="dialog" aria-label="Welcome">
       <div class="splash-content">
-        <div class="splash-dice">☕🎲</div>
+        <img class="splash-logo" src="./icon-512.png" alt="Sangat Ludo" />
         <h1 class="splash-title">SANGAT LUDO</h1>
         <div class="splash-dev-box">
           <span class="splash-dev-label">DEVELOPED BY</span>

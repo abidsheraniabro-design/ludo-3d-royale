@@ -4,8 +4,8 @@
   "description": "Sangat Ludo — a Ludo King-style board game by Abid Sherani (Tipul) with AI bots, token name labels, emoji reactions, and podium rewards. ☕",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0b1424",
-  "theme_color": "#0b1424",
+  "background_color": "#0e3f97",
+  "theme_color": "#071d49",
   "orientation": "any",
   "icons": [
     {

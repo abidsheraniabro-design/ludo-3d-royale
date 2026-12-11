@@ -54,7 +54,9 @@ export class UIController {
     this.statusBarText = document.getElementById('status-bar-text');
     this.toastBanner = document.getElementById('toast-banner');
 
-    // Top controls
+    // Bottom tools + menu popover
+    this.menuBtn = document.getElementById('btn-menu');
+    this.gameMenu = document.getElementById('game-menu');
     this.hintBtn = document.getElementById('btn-hint');
     this.muteBtn = document.getElementById('btn-mute');
     this.pauseBtn = document.getElementById('btn-pause');
@@ -139,11 +141,33 @@ export class UIController {
       });
     }
 
-    this.hintBtn.addEventListener('click', () => this.handlers.onToggleHint());
-    this.muteBtn.addEventListener('click', () => this.handlers.onToggleMute());
-    this.pauseBtn.addEventListener('click', () => this.handlers.onPause());
+    this.menuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggleMenu();
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (this.gameMenu.classList.contains('hidden')) return;
+      if (this.gameMenu.contains(e.target) || this.menuBtn.contains(e.target)) return;
+      this.hideMenu();
+    });
+
+    this.hintBtn.addEventListener('click', () => {
+      this.hideMenu();
+      this.handlers.onToggleHint();
+    });
+    this.muteBtn.addEventListener('click', () => {
+      this.hideMenu();
+      this.handlers.onToggleMute();
+    });
+    this.pauseBtn.addEventListener('click', () => {
+      this.hideMenu();
+      this.handlers.onPause();
+    });
     this.resumeBtn.addEventListener('click', () => this.handlers.onResume());
-    this.restartBtn.addEventListener('click', () => this.showRestartConfirm());
+    this.restartBtn.addEventListener('click', () => {
+      this.hideMenu();
+      this.showRestartConfirm();
+    });
     this.pauseRestartBtn.addEventListener('click', () => {
       this.hidePause();
       this.showRestartConfirm();
@@ -256,6 +280,7 @@ export class UIController {
   }
 
   showSetup() {
+    this.hideMenu();
     this.setupModal.classList.remove('hidden');
     this.gameLayer.classList.add('hidden');
     this.resultsModal.classList.add('hidden');
@@ -266,7 +291,16 @@ export class UIController {
     this.gameLayer.classList.remove('hidden');
   }
 
+  toggleMenu() {
+    this.gameMenu.classList.toggle('hidden');
+  }
+
+  hideMenu() {
+    this.gameMenu.classList.add('hidden');
+  }
+
   showPause() {
+    this.hideMenu();
     this.pauseModal.classList.remove('hidden');
   }
 
@@ -416,7 +450,8 @@ export class UIController {
   }
 
   setMuteState(muted) {
-    this.muteBtn.textContent = muted ? '🔇' : '🔊';
+    const icon = this.muteBtn.querySelector('.menu-icon');
+    if (icon) icon.textContent = muted ? '🔇' : '🔊';
   }
 
   setHintState(enabled) {

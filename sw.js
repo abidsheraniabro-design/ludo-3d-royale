@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ludo-royale-2d-v8';
+const CACHE_NAME = 'ludo-royale-2d-v9';
 const ASSETS = [
   './',
   './index.html',

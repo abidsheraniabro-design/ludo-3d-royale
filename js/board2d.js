@@ -247,7 +247,7 @@ export class Board2D {
     ctx.clearRect(0, 0, S, S);
 
     // 1. Base background
-    ctx.fillStyle = '#f1f5f9';
+    ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, S, S);
 
     // 2. 52 outer track cells
@@ -266,17 +266,17 @@ export class Board2D {
       if (startColorByIndex[idx]) {
         ctx.fillStyle = COLOR_META[startColorByIndex[idx]].hex;
       } else {
-        ctx.fillStyle = '#f8fafc';
+        ctx.fillStyle = '#ffffff';
       }
       ctx.fillRect(x, y, C, C);
-      ctx.strokeStyle = '#64748b';
-      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 0.9;
       ctx.strokeRect(x, y, C, C);
 
       if (startColorByIndex[idx]) {
         this._drawStar(x + C / 2, y + C / 2, C * 0.34, 'rgba(255,255,255,0.92)', false);
       } else if (STAR_INDICES.has(idx)) {
-        this._drawStar(x + C / 2, y + C / 2, C * 0.34, '#475569', true);
+        this._drawStar(x + C / 2, y + C / 2, C * 0.33, '#1f2937', true);
       } else if (arrowByTrackIndex[idx]) {
         this._drawArrow(x + C / 2, y + C / 2, C * 0.28, arrowByTrackIndex[idx].dir, arrowByTrackIndex[idx].color);
       }
@@ -290,8 +290,8 @@ export class Board2D {
         const y = cell.row * C;
         ctx.fillStyle = meta.hex;
         ctx.fillRect(x, y, C, C);
-        ctx.strokeStyle = '#475569';
-        ctx.lineWidth = 0.85;
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 0.9;
         ctx.strokeRect(x, y, C, C);
       }
     }
@@ -328,15 +328,15 @@ export class Board2D {
         const cy = (slot.row + 0.5) * C;
         ctx.beginPath();
         ctx.arc(cx, cy, C * 0.44, 0, Math.PI * 2);
-        ctx.fillStyle = meta.hex;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
         ctx.fill();
-        ctx.strokeStyle = meta.darkHex;
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = meta.hex;
+        ctx.lineWidth = 2.4;
         ctx.stroke();
       }
     }
 
-    // 5. Center 3x3 Home Triangles
+    // 6. Center 3x3 Home Triangles
     this._drawCenterTriangles(ctx, C);
 
     // 6. Glowing Target Rings for valid moves
