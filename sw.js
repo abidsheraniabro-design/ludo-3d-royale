@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ludo-royale-2d-v12';
+const CACHE_NAME = 'ludo-royale-2d-v13';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   './js/constants.js',
   './js/events.js',
   './js/engine.js',
+  './js/dice.js',
   './js/ai.js',
   './js/audio.js',
   './js/board2d.js',

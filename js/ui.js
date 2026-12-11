@@ -365,11 +365,12 @@ export class UIController {
   async animatePlayerDiceRoll(color, finalValue) {
     const dice = this.playerDice.get(color);
     if (!dice || !dice.face) return;
-    const frames = [1, 4, 2, 6, 3, 5, 2, 4, finalValue];
+    // 11 frames x 60ms = 660ms (inside the 0.5-0.8s spec).
+    const frames = [1, 4, 2, 6, 3, 5, 1, 6, 2, 4, finalValue];
     dice.btn.classList.add('rolling');
     for (let i = 0; i < frames.length; i++) {
       dice.face.innerHTML = renderDicePipsHTML(frames[i]);
-      await new Promise((r) => setTimeout(r, 46));
+      await new Promise((r) => setTimeout(r, 60));
     }
     dice.btn.classList.remove('rolling');
     this.setPlayerDiceValue(color, finalValue);

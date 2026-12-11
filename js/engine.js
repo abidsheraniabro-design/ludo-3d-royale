@@ -5,6 +5,11 @@ import {
   TRACK_CELLS,
   getTitleForRank,
 } from './constants.js';
+import {
+  DiceService,
+  createPlayerDiceState,
+  ensurePlayerDiceState,
+} from './dice.js';
 
 export function getTrackIndex(color, progress) {
   if (progress < 0 || progress > 50) return null;
@@ -25,8 +30,9 @@ export function getTokenBoardCoord(color, progress, slotIndex) {
 }
 
 export class LudoEngine {
-  constructor(eventBus) {
+  constructor(eventBus, diceService = null) {
     this.events = eventBus;
+    this.dice = diceService || new DiceService();
     this.state = null;
   }
 
@@ -57,6 +63,7 @@ export class LudoEngine {
         rank: null,
         captures: 0,
         timesCaptured: 0,
+        ...createPlayerDiceState(),
         tokens: tokenSlots.map((slot) => ({
           id: `${color}_${slot}`,
           playerIndex: idx,
@@ -183,28 +190,27 @@ export class LudoEngine {
       return null;
     }
 
-    // Modified 6 Rule: on the 3rd turn after two consecutive 6s, 6 is excluded (1..5 only) and turn is NOT cancelled
-    let value;
-    if (this.state.consecutiveSixes === 2) {
-      value =
-        forcedValue != null
-          ? Math.max(1, Math.min(5, Math.floor(forcedValue)))
-          : Math.floor(Math.random() * 5) + 1;
-    } else {
-      value =
-        forcedValue != null
-          ? Math.max(1, Math.min(6, Math.floor(forcedValue)))
-          : Math.floor(Math.random() * 6) + 1;
-    }
-
     const player = this.getCurrentPlayer();
-    this.state.diceValue = value;
+    if (!player) return null;
 
-    if (value === 6) {
-      this.state.consecutiveSixes += 1;
-    } else {
-      this.state.consecutiveSixes = 0;
+    // The per-player stats are the source of truth; keep the legacy mirror in sync.
+    if (Number.isFinite(this.state.consecutiveSixes)) {
+      player.consecutiveSixes = Math.max(
+        player.consecutiveSixes || 0,
+        this.state.consecutiveSixes
+      );
     }
+    const sixExcluded =
+      (player.consecutiveSixes || 0) >= this.dice.config.maxConsecutiveSixes;
+
+    const value = this.dice.roll(player, this.state, {
+      forcedValue,
+      getMoves: (candidate) => this.getValidMoves(player.index, candidate),
+      getTrackIndex,
+    });
+
+    this.state.consecutiveSixes = player.consecutiveSixes;
+    this.state.diceValue = value;
 
     const validMoves = this.getValidMoves(player.index, value);
     this.state.validMoves = validMoves;
@@ -215,7 +221,7 @@ export class LudoEngine {
         player,
         value,
         consecutiveSixes: this.state.consecutiveSixes,
-        sixExcluded: false,
+        sixExcluded,
         validMoves: [],
       });
       this._advanceTurn();
@@ -228,6 +234,7 @@ export class LudoEngine {
       player,
       value,
       consecutiveSixes: this.state.consecutiveSixes,
+      sixExcluded,
       validMoves,
     });
 
@@ -258,6 +265,7 @@ export class LudoEngine {
 
     // Apply move to token state
     token.progress = move.toProgress;
+    if (move.isOpen) this.dice.onTokenOpened(player);
 
     // Process captures
     const capturedTokens = this._findCaptures(player.color, move.toProgress);
@@ -414,7 +422,7 @@ export class LudoEngine {
     this.state.currentTurnIndex = nextIdx;
     this.state.phase = 'WAIT_ROLL';
     this.state.diceValue = null;
-    this.state.consecutiveSixes = 0;
+    this.state.consecutiveSixes = this.state.players[nextIdx].consecutiveSixes || 0;
     this.state.validMoves = [];
     this.state.turnNumber += 1;
 
@@ -451,5 +459,15 @@ export class LudoEngine {
 
   hydrate(serializedState) {
     this.state = JSON.parse(JSON.stringify(serializedState));
+
+    // Fill dice fields missing from older save files.
+    for (const player of this.state.players || []) {
+      ensurePlayerDiceState(player);
+      if (!Number.isFinite(player.captures)) player.captures = 0;
+      if (!Number.isFinite(player.timesCaptured)) player.timesCaptured = 0;
+    }
+
+    const current = this.state.players?.[this.state.currentTurnIndex];
+    this.state.consecutiveSixes = current?.consecutiveSixes || 0;
   }
 }
