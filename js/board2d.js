@@ -26,6 +26,7 @@ export class Board2D {
     this.boardSize = 600;
     this.cellSize = 40;
     this.dpr = 1;
+    this.tokenSprites = new Map();
 
     this._bindEvents();
     this.resize();
@@ -77,6 +78,7 @@ export class Board2D {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     this.boardSize = size;
     this.cellSize = size / 15;
+    this.tokenSprites.clear();
 
     this.canvas.style.width = `${size}px`;
     this.canvas.style.height = `${size}px`;
@@ -515,11 +517,22 @@ export class Board2D {
       const radius = C * 0.40 * item.scale;
       const drawY = item.y - item.lift;
 
-      // Ground drop shadow
+      // Soft ground drop shadow under the pin base
+      ctx.save();
+      ctx.translate(item.x, item.y + radius * 0.98);
+      ctx.scale(1, 0.36);
+      const groundShadow = ctx.createRadialGradient(
+        0, 0, radius * 0.06,
+        0, 0, radius * 0.84
+      );
+      groundShadow.addColorStop(0, 'rgba(0, 0, 0, 0.34)');
+      groundShadow.addColorStop(0.52, 'rgba(0, 0, 0, 0.17)');
+      groundShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.beginPath();
-      ctx.ellipse(item.x, item.y + radius * 0.42, radius * 0.86, radius * 0.4, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      ctx.arc(0, 0, radius * 0.84, 0, Math.PI * 2);
+      ctx.fillStyle = groundShadow;
       ctx.fill();
+      ctx.restore();
 
       // Glowing ring on valid moves
       if (item.isMovable) {
@@ -542,7 +555,7 @@ export class Board2D {
 
       // Empty Name Rule: ONLY render floating name label if tokenLabel is non-empty!
       if (item.player.tokenLabel) {
-        const labelY = drawY - radius * 1.32;
+        const labelY = drawY - radius * 1.55;
         this._drawTokenNameTag(ctx, item.x, labelY, item.player.tokenLabel, COLOR_META[item.tok.color]);
       }
 
@@ -556,57 +569,247 @@ export class Board2D {
   }
 
   /**
-   * Same classic pin/pawn token for every player — only the color differs.
+   * Premium Google-Maps-pin token: circular head, tapered body, rounded tip,
+   * thick silver rim, glossy colored face, white center, and colored base ring.
+   * The geometry is identical for every color; only the palette changes.
    */
   _drawToken(ctx, x, y, r, meta) {
-    const grad = this._tokenGradient(ctx, x, y, r, meta);
-    const outline = Math.max(1.3, r * 0.1);
+    // Cache each color/size as a sprite. The board repaints at 60fps, so
+    // rebuilding every gradient and path per token would be too expensive.
+    if (typeof document !== 'undefined') {
+      const drawR = Math.max(3, Math.round(r * 2) / 2);
+      const dpr = Math.max(1, Math.min(3, this.dpr || 1));
+      const key = `${meta.hex}|${drawR}|${dpr}`;
+      let sprite = this.tokenSprites.get(key);
 
-    ctx.beginPath();
-    ctx.ellipse(x, y + r * 0.74, r * 0.6, r * 0.22, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-    ctx.fill();
+      if (!sprite) {
+        const spriteR = drawR * dpr;
+        const spriteSize = Math.ceil(2.8 * spriteR);
+        if (spriteSize > 0) {
+          const spriteCanvas = document.createElement('canvas');
+          spriteCanvas.width = spriteSize;
+          spriteCanvas.height = spriteSize;
+          const sctx = spriteCanvas.getContext('2d');
+          const cx = spriteSize / 2;
+          this._drawTokenBaseRing(sctx, cx, cx, spriteR, meta);
+          this._drawPinBody(sctx, cx, cx, spriteR, meta);
+          sprite = { canvas: spriteCanvas };
+          this.tokenSprites.set(key, sprite);
+        }
+      }
 
-    // Tapered pawn body
-    ctx.beginPath();
-    ctx.moveTo(x - r * 0.54, y + r * 0.64);
-    ctx.quadraticCurveTo(x - r * 0.5, y - r * 0.02, x - r * 0.3, y - r * 0.3);
-    ctx.lineTo(x + r * 0.3, y - r * 0.3);
-    ctx.quadraticCurveTo(x + r * 0.5, y - r * 0.02, x + r * 0.54, y + r * 0.64);
-    ctx.closePath();
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = outline;
-    ctx.stroke();
+      if (sprite) {
+        const cssSize = 2.8 * drawR;
+        ctx.drawImage(
+          sprite.canvas,
+          x - cssSize / 2,
+          y - cssSize / 2,
+          cssSize,
+          cssSize
+        );
+        return;
+      }
+    }
 
-    // Neck ring highlight
-    ctx.beginPath();
-    ctx.ellipse(x, y + r * 0.02, r * 0.32, r * 0.11, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.fill();
-
-    // Glossy head
-    ctx.beginPath();
-    ctx.arc(x, y - r * 0.45, r * 0.42, 0, Math.PI * 2);
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = outline;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(x - r * 0.13, y - r * 0.57, r * 0.12, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-    ctx.fill();
+    this._drawTokenBaseRing(ctx, x, y, r, meta);
+    this._drawPinBody(ctx, x, y, r, meta);
   }
 
-  _tokenGradient(ctx, x, y, r, meta) {
-    const grad = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
-    grad.addColorStop(0, meta.lightHex);
-    grad.addColorStop(0.55, meta.hex);
-    grad.addColorStop(1, meta.darkHex);
-    return grad;
+  _pinPath(ctx, x, y, r) {
+    const headR = r * 0.58;
+    const headCY = y - r * 0.34;
+    const startAngle = Math.PI * 0.81;
+    const endAngle = Math.PI * 0.19 + Math.PI * 2;
+    const leftX = x + Math.cos(startAngle) * headR;
+    const leftY = headCY + Math.sin(startAngle) * headR;
+
+    ctx.beginPath();
+    ctx.moveTo(leftX, leftY);
+    ctx.arc(x, headCY, headR, startAngle, endAngle, false);
+
+    // Right shoulder tapers smoothly into the rounded bottom tip.
+    ctx.bezierCurveTo(
+      x + r * 0.38, y + r * 0.42,
+      x + r * 0.20, y + r * 0.80,
+      x + r * 0.075, y + r * 0.94
+    );
+    ctx.quadraticCurveTo(x, y + r * 1.04, x - r * 0.075, y + r * 0.94);
+    ctx.bezierCurveTo(
+      x - r * 0.20, y + r * 0.80,
+      x - r * 0.38, y + r * 0.42,
+      leftX, leftY
+    );
+    ctx.closePath();
+  }
+
+  _drawTokenBaseRing(ctx, x, y, r, meta) {
+    const baseY = y + r * 1.04;
+    const rx = r * 0.54;
+    const ry = r * 0.16;
+    const ringW = Math.max(1.5, r * 0.13);
+
+    ctx.save();
+    ctx.lineJoin = 'round';
+
+    ctx.beginPath();
+    ctx.ellipse(x, baseY, rx, ry, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = meta.darkHex;
+    ctx.lineWidth = ringW;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.ellipse(x, baseY, rx, ry, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = meta.hex;
+    ctx.lineWidth = ringW * 0.55;
+    ctx.stroke();
+
+    // Metallic glint along the top of the base ring.
+    ctx.beginPath();
+    ctx.ellipse(x, baseY, rx, ry, 0, Math.PI * 1.04, Math.PI * 1.96);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = Math.max(0.8, r * 0.032);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  _drawPinBody(ctx, x, y, r, meta) {
+    const headR = r * 0.58;
+    const headCY = y - r * 0.34;
+    const rim = Math.max(1.8, r * 0.32);
+
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // Thick metallic silver rim.
+    const silver = ctx.createLinearGradient(
+      x - r * 0.7, y - r * 1.0,
+      x + r * 0.7, y + r * 1.1
+    );
+    silver.addColorStop(0, '#ffffff');
+    silver.addColorStop(0.14, '#f1f5f9');
+    silver.addColorStop(0.34, '#cbd5e1');
+    silver.addColorStop(0.52, '#94a3b8');
+    silver.addColorStop(0.68, '#e2e8f0');
+    silver.addColorStop(0.84, '#a8b4c2');
+    silver.addColorStop(1, '#64748b');
+
+    this._pinPath(ctx, x, y, r);
+    ctx.fillStyle = silver;
+    ctx.fill();
+
+    this._pinPath(ctx, x, y, r);
+    ctx.strokeStyle = 'rgba(30, 41, 59, 0.6)';
+    ctx.lineWidth = rim + Math.max(0.9, r * 0.06);
+    ctx.stroke();
+
+    this._pinPath(ctx, x, y, r);
+    ctx.strokeStyle = silver;
+    ctx.lineWidth = rim;
+    ctx.stroke();
+
+    // Glossy colored face; covers the inner half of the stroke so the
+    // metallic rim stays visible around the whole silhouette.
+    const color = ctx.createLinearGradient(
+      x - r * 0.5, headCY - headR,
+      x + r * 0.55, y + r * 1.05
+    );
+    color.addColorStop(0, meta.lightHex);
+    color.addColorStop(0.42, meta.hex);
+    color.addColorStop(1, meta.darkHex);
+
+    this._pinPath(ctx, x, y, r);
+    ctx.fillStyle = color;
+    ctx.fill();
+
+    // Gloss, shading, and soft specular bloom clipped to the pin face.
+    ctx.save();
+    this._pinPath(ctx, x, y, r);
+    ctx.clip();
+
+    const gloss = ctx.createRadialGradient(
+      x - r * 0.26, headCY - r * 0.28, r * 0.02,
+      x - r * 0.12, headCY - r * 0.08, r * 1.02
+    );
+    gloss.addColorStop(0, 'rgba(255, 255, 255, 0.62)');
+    gloss.addColorStop(0.3, 'rgba(255, 255, 255, 0.2)');
+    gloss.addColorStop(0.62, 'rgba(255, 255, 255, 0.035)');
+    gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = gloss;
+    ctx.fillRect(x - r * 1.3, y - r * 1.3, r * 2.6, r * 2.8);
+
+    const shade = ctx.createLinearGradient(
+      x - r * 0.45, y - r * 0.1,
+      x + r * 0.5, y + r * 1.1
+    );
+    shade.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    shade.addColorStop(0.55, 'rgba(0, 0, 0, 0.05)');
+    shade.addColorStop(1, 'rgba(0, 0, 0, 0.32)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(x - r * 1.3, y - r * 1.3, r * 2.6, r * 2.8);
+
+    const bloom = ctx.createRadialGradient(
+      x - r * 0.2, headCY - r * 0.25, 0,
+      x - r * 0.2, headCY - r * 0.25, r * 0.34
+    );
+    bloom.addColorStop(0, 'rgba(255, 255, 255, 0.7)');
+    bloom.addColorStop(0.5, 'rgba(255, 255, 255, 0.16)');
+    bloom.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = bloom;
+    ctx.beginPath();
+    ctx.arc(x - r * 0.2, headCY - r * 0.25, r * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // Beveled highlight where the colored face meets the silver rim.
+    this._pinPath(ctx, x, y, r);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.lineWidth = Math.max(0.8, r * 0.05);
+    ctx.stroke();
+
+    // Small white circular center.
+    const centerR = r * 0.19;
+    const centerGrad = ctx.createRadialGradient(
+      x - centerR * 0.35, headCY - centerR * 0.35, centerR * 0.08,
+      x, headCY, centerR
+    );
+    centerGrad.addColorStop(0, '#ffffff');
+    centerGrad.addColorStop(0.62, '#f8fafc');
+    centerGrad.addColorStop(1, '#cbd5e1');
+
+    ctx.beginPath();
+    ctx.arc(x, headCY, centerR, 0, Math.PI * 2);
+    ctx.fillStyle = centerGrad;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(71, 85, 105, 0.38)';
+    ctx.lineWidth = Math.max(0.7, r * 0.026);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(
+      x - centerR * 0.32, headCY - centerR * 0.34, centerR * 0.24,
+      0, Math.PI * 2
+    );
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.fill();
+
+    // Bright and dark reflections that sell the metallic rim.
+    const rimRadius = headR + rim * 0.26;
+    ctx.beginPath();
+    ctx.arc(x, headCY, rimRadius, Math.PI * 1.02, Math.PI * 1.72);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.68)';
+    ctx.lineWidth = Math.max(0.9, r * 0.07);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(x, headCY, rimRadius, Math.PI * 0.14, Math.PI * 0.6);
+    ctx.strokeStyle = 'rgba(30, 41, 59, 0.22)';
+    ctx.lineWidth = Math.max(0.7, r * 0.05);
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   _drawTokenNameTag(ctx, x, y, name, meta) {
