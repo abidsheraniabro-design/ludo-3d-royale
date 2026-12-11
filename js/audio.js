@@ -5,6 +5,7 @@ export class SoundManager {
     this.ctx = null;
     this.muted = false;
     this.diceAudio = null;
+    this.sixAudio = null;
   }
 
   _ensureContext() {
@@ -23,6 +24,7 @@ export class SoundManager {
   setMuted(muted) {
     this.muted = Boolean(muted);
     if (this.muted && this.diceAudio) this.diceAudio.pause();
+    if (this.muted && this.sixAudio) this.sixAudio.pause();
   }
 
   toggleMute() {
@@ -141,10 +143,33 @@ export class SoundManager {
     this._tone(168, 0.045, 'triangle', 0.552, 0.055, 118);
   }
 
-  // 6 rolled — meme moment: "Abhi maza aayega na bhidu!"
+  // 6 rolled — play the selected meme sound (with synthesized fallback)
   playSixMeme() {
     if (this.muted) return;
+    if (this._playSixSample()) return;
+    this._playSixMemeSynth();
+  }
 
+  _playSixSample() {
+    try {
+      if (!this.sixAudio) {
+        this.sixAudio = new window.Audio('./assets/six-roll.mp3');
+        this.sixAudio.preload = 'auto';
+        this.sixAudio.volume = 0.9;
+      }
+      this.sixAudio.currentTime = 0;
+      const playback = this.sixAudio.play();
+      if (playback && playback.catch) {
+        playback.catch(() => this._playSixMemeSynth());
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // Fallback meme moment: "Abhi maza aayega na bhidu!"
+  _playSixMemeSynth() {
     // Playful ta-da fanfare
     const notes = [392, 523.25, 659.25, 783.99];
     notes.forEach((f, i) => {
